@@ -3,14 +3,17 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 
+const AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "caf"];
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp"];
+
 let mainWindow;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1120,
-    height: 780,
+    height: 900,
     minWidth: 900,
-    minHeight: 650,
+    minHeight: 700,
     backgroundColor: "#10131b",
     title: "AMMI",
     webPreferences: {
@@ -37,19 +40,22 @@ ipcMain.handle("select-images", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     title: "Выберите фотографии",
     properties: ["openFile", "multiSelections"],
-    filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp"] }]
+    filters: [{ name: "Изображения", extensions: IMAGE_EXTENSIONS }]
   });
   return result.canceled ? [] : result.filePaths;
 });
 
-ipcMain.handle("select-audio", async () => {
+async function selectAudioFiles(title) {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Выберите аудиофайл",
-    properties: ["openFile"],
-    filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "wav", "flac", "ogg"] }]
+    title,
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Аудиофайлы", extensions: AUDIO_EXTENSIONS }]
   });
-  return result.canceled || !result.filePaths[0] ? null : result.filePaths[0];
-});
+  return result.canceled ? [] : result.filePaths;
+}
+
+ipcMain.handle("select-voice", () => selectAudioFiles("Выберите файлы голоса"));
+ipcMain.handle("select-music", () => selectAudioFiles("Выберите музыкальные файлы"));
 
 function locateFfmpeg() {
   const bundled = app.isPackaged
@@ -59,14 +65,37 @@ function locateFfmpeg() {
   return candidates.find((candidate) => candidate && fs.existsSync(candidate));
 }
 
+function validateAudioFiles(files, label) {
+  if (!Array.isArray(files)) throw new Error(`Список файлов «${label}» задан неверно.`);
+  for (const filePath of files) {
+    if (typeof filePath !== "string" || !AUDIO_EXTENSIONS.includes(path.extname(filePath).slice(1).toLowerCase())) {
+      throw new Error(`В разделе «${label}» есть файл неподдерживаемого формата.`);
+    }
+    try {
+      if (!fs.statSync(filePath).isFile()) throw new Error();
+    } catch {
+      throw new Error(`Не удалось найти аудиофайл: ${path.basename(filePath)}`);
+    }
+  }
+}
+
 ipcMain.handle("export-video", async (_event, options) => {
-  const { images, audio, secondsPerPhoto, format } = options || {};
+  const { images, secondsPerPhoto, format } = options || {};
+  const voiceFiles = options?.voiceFiles ?? [];
+  const musicFiles = options?.musicFiles ?? [];
+  const musicMode = options?.musicMode === "overlay" ? "overlay" : "sequence";
+
   if (!Array.isArray(images) || images.length === 0) {
     throw new Error("Сначала добавьте хотя бы одну фотографию.");
+  }
+  if (images.some((filePath) => typeof filePath !== "string" || !fs.existsSync(filePath))) {
+    throw new Error("Одна или несколько фотографий больше не доступны. Добавьте их заново.");
   }
   if (!Number.isFinite(secondsPerPhoto) || secondsPerPhoto < 1 || secondsPerPhoto > 60) {
     throw new Error("Длительность показа фото должна быть от 1 до 60 секунд.");
   }
+  validateAudioFiles(voiceFiles, "Голос");
+  validateAudioFiles(musicFiles, "Музыка");
 
   const ffmpeg = locateFfmpeg();
   if (!ffmpeg) throw new Error("Не найден встроенный модуль обработки видео FFmpeg. Переустановите приложение AMMI.");
@@ -87,20 +116,66 @@ ipcMain.handle("export-video", async (_event, options) => {
   for (const imagePath of images) {
     args.push("-loop", "1", "-framerate", "30", "-t", String(secondsPerPhoto), "-i", imagePath);
   }
-  if (audio) args.push("-i", audio);
+  for (const audioPath of [...voiceFiles, ...musicFiles]) {
+    args.push("-i", audioPath);
+  }
 
   const filters = images.map((_, index) =>
     `[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,fps=30,format=yuv420p[v${index}]`
   );
   filters.push(images.map((_, index) => `[v${index}]`).join("") + `concat=n=${images.length}:v=1:a=0[outv]`);
-  args.push("-filter_complex", filters.join(";"), "-map", "[outv]");
 
-  if (audio) {
-    args.push("-map", `${images.length}:a:0`, "-af", "apad", "-t", String(totalDuration), "-c:a", "aac", "-b:a", "192k");
-  } else {
-    args.push("-an", "-t", String(totalDuration));
+  const voiceStart = images.length;
+  const musicStart = voiceStart + voiceFiles.length;
+
+  if (voiceFiles.length) {
+    voiceFiles.forEach((_, index) => {
+      const inputIndex = voiceStart + index;
+      filters.push(`[${inputIndex}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[voice${index}]`);
+    });
+    if (voiceFiles.length === 1) {
+      filters.push("[voice0]anull[voice]");
+    } else {
+      filters.push(voiceFiles.map((_, index) => `[voice${index}]`).join("") +
+        `concat=n=${voiceFiles.length}:v=0:a=1[voice]`);
+    }
   }
-  args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart", save.filePath);
+
+  if (musicFiles.length) {
+    musicFiles.forEach((_, index) => {
+      const inputIndex = musicStart + index;
+      filters.push(`[${inputIndex}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asetpts=PTS-STARTPTS[music${index}]`);
+    });
+    if (musicMode === "overlay" && musicFiles.length > 1) {
+      filters.push(musicFiles.map((_, index) => `[music${index}]`).join("") +
+        `amix=inputs=${musicFiles.length}:duration=longest:dropout_transition=2:normalize=0[music]`);
+    } else if (musicFiles.length === 1) {
+      filters.push("[music0]anull[music]");
+    } else {
+      filters.push(musicFiles.map((_, index) => `[music${index}]`).join("") +
+        `concat=n=${musicFiles.length}:v=0:a=1[music]`);
+    }
+  }
+
+  if (voiceFiles.length && musicFiles.length) {
+    filters.push("[music]volume=0.22[background]");
+    filters.push("[voice][background]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0,alimiter=limit=0.95,apad=whole_dur=" +
+      totalDuration + "[outa]");
+  } else if (voiceFiles.length) {
+    filters.push("[voice]alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
+  } else if (musicFiles.length) {
+    filters.push("[music]volume=0.22,alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
+  }
+
+  args.push("-filter_complex", filters.join(";"), "-map", "[outv]");
+  if (voiceFiles.length || musicFiles.length) {
+    args.push("-map", "[outa]", "-c:a", "aac", "-b:a", "192k");
+  } else {
+    args.push("-an");
+  }
+
+  args.push("-t", String(totalDuration), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+    "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart", save.filePath);
 
   return await new Promise((resolve, reject) => {
     const child = spawn(ffmpeg, args);
@@ -109,7 +184,7 @@ ipcMain.handle("export-video", async (_event, options) => {
     child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) resolve({ canceled: false, filePath: save.filePath });
-      else reject(new Error(errorText.slice(-1800) || `FFmpeg exited with code ${code}`));
+      else reject(new Error(errorText.slice(-1800) || `FFmpeg завершился с кодом ${code}`));
     });
   });
 });
