@@ -16,7 +16,7 @@
       <section class="intro">
         <div class="eyebrow">ВАША ИСТОРИЯ — АВТОМАТИЧЕСКИ</div>
         <h1>Превратите фото в <em>видео.</em></h1>
-        <p>Выберите фотографии, добавьте музыку и сохраните готовое видео MP4.</p>
+        <p>Выберите фотографии, добавьте голос и музыку, затем сохраните готовое видео MP4.</p>
       </section>
       <section class="workspace">
         <div class="panel media-panel">
@@ -28,13 +28,44 @@
             <button id="add-photos" class="button secondary">Выбрать фото</button>
           </div>
           <div id="photo-list" class="photo-list"><div class="empty-state">Выбранные фотографии появятся здесь.</div></div>
-          <div class="audio-row">
-            <div class="audio-icon">♫</div>
-            <div class="audio-info"><strong>Музыкальная дорожка</strong><span id="audio-name">Музыка не выбрана</span></div>
-            <button id="add-audio" class="text-button">Добавить музыку +</button>
-            <button id="remove-audio" class="icon-button" title="Удалить музыку" hidden>×</button>
+
+          <div class="audio-library">
+            <section class="audio-group">
+              <div class="audio-group-head">
+                <div class="audio-heading">
+                  <div class="audio-icon voice-icon">◖</div>
+                  <div class="audio-info"><strong>Голос / озвучка</strong><span>Файлы воспроизводятся по порядку</span></div>
+                </div>
+                <button id="add-voice" class="text-button">Добавить голос +</button>
+              </div>
+              <div id="voice-list" class="track-list">
+                <div class="empty-state">Голосовые файлы не добавлены.</div>
+              </div>
+            </section>
+
+            <section class="audio-group">
+              <div class="audio-group-head">
+                <div class="audio-heading">
+                  <div class="audio-icon music-icon">♫</div>
+                  <div class="audio-info"><strong>Музыка</strong><span>Один или несколько аудиофайлов</span></div>
+                </div>
+                <button id="add-music" class="text-button">Добавить музыку +</button>
+              </div>
+              <div class="music-mode">
+                <span class="mode-label">КАК ВОСПРОИЗВОДИТЬ</span>
+                <div class="mode-switch" role="group" aria-label="Режим музыки">
+                  <button type="button" class="mode-option selected" data-music-mode="sequence">По очереди</button>
+                  <button type="button" class="mode-option" data-music-mode="overlay">Наложить</button>
+                </div>
+                <p id="music-mode-description">Следующий файл начнётся после окончания предыдущего.</p>
+              </div>
+              <div id="music-list" class="track-list">
+                <div class="empty-state">Музыкальные файлы не добавлены.</div>
+              </div>
+            </section>
           </div>
         </div>
+
         <div class="panel settings-panel">
           <div class="section-heading"><div><span class="step">02</span><h2>Настройки видео</h2></div></div>
           <label class="field-label">ФОРМАТ ВИДЕО</label>
@@ -43,7 +74,7 @@
             <button class="format-option" data-format="9:16"><span class="format-preview portrait"></span><strong>Shorts / Reels</strong><small>9:16 · 1080 × 1920</small></button>
           </div>
           <label class="field-label duration-label" for="duration">ДЛИТЕЛЬНОСТЬ ФОТО</label>
-          <div class="duration-control"><input id="duration" type="range" min="2" max="15" value="5"><strong><span id="duration-value">5</span> sec</strong></div>
+          <div class="duration-control"><input id="duration" type="range" min="2" max="15" value="5"><strong><span id="duration-value">5</span> сек</strong></div>
           <div class="summary">
             <div><span>Длительность ролика</span><strong id="estimated-duration">00:00</strong></div>
             <div><span>Качество</span><strong>Full HD · H.264</strong></div>
