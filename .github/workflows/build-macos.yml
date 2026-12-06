@@ -11,9 +11,12 @@ permissions:
 
 jobs:
   build:
-    # macOS 14 hosted runners were retired by GitHub in November 2026.
-    # Use the supported Apple Silicon macOS 15 runner.
-    runs-on: macos-15
+    # Test supported Apple Silicon runners from macOS 15 onward.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -28,7 +31,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AMMI-macOS-arm64
+          name: AMMI-${{ matrix.os }}-arm64
           path: |
             dist/*.dmg
             dist/*.zip
