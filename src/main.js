@@ -89,7 +89,7 @@ function supportsJpegXl(ffmpegPath) {
     });
     return !result.error &&
       result.status === 0 &&
-      /\\bjpegxl\\b/.test((result.stdout || "") + (result.stderr || ""));
+      ((result.stdout || "") + (result.stderr || "")).toLowerCase().includes("jpegxl");
   } catch {
     return false;
   }
