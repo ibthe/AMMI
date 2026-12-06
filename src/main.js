@@ -164,7 +164,7 @@ ipcMain.handle("export-video", async (_event, options) => {
   } else if (voiceFiles.length) {
     filters.push("[voice]alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
   } else if (musicFiles.length) {
-    filters.push("[music]volume=0.22,alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
+    filters.push("[music]alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
   }
 
   args.push("-filter_complex", filters.join(";"), "-map", "[outv]");
