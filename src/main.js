@@ -35,7 +35,7 @@ app.on("window-all-closed", () => {
 
 ipcMain.handle("select-images", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Choose photos",
+    title: "Выберите фотографии",
     properties: ["openFile", "multiSelections"],
     filters: [{ name: "Images", extensions: ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp"] }]
   });
@@ -44,7 +44,7 @@ ipcMain.handle("select-images", async () => {
 
 ipcMain.handle("select-audio", async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: "Choose audio",
+    title: "Выберите аудиофайл",
     properties: ["openFile"],
     filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "wav", "flac", "ogg"] }]
   });
@@ -62,19 +62,19 @@ function locateFfmpeg() {
 ipcMain.handle("export-video", async (_event, options) => {
   const { images, audio, secondsPerPhoto, format } = options || {};
   if (!Array.isArray(images) || images.length === 0) {
-    throw new Error("Add at least one photo first.");
+    throw new Error("Сначала добавьте хотя бы одну фотографию.");
   }
   if (!Number.isFinite(secondsPerPhoto) || secondsPerPhoto < 1 || secondsPerPhoto > 60) {
-    throw new Error("Photo duration must be between 1 and 60 seconds.");
+    throw new Error("Длительность показа фото должна быть от 1 до 60 секунд.");
   }
 
   const ffmpeg = locateFfmpeg();
-  if (!ffmpeg) throw new Error("FFmpeg was not found. Install it with: brew install ffmpeg");
+  if (!ffmpeg) throw new Error("Не найден встроенный модуль обработки видео FFmpeg. Переустановите приложение AMMI.");
 
   const save = await dialog.showSaveDialog(mainWindow, {
-    title: "Export video",
+    title: "Сохранить видео",
     defaultPath: path.join(app.getPath("videos"), "AMMI-video.mp4"),
-    filters: [{ name: "MP4 video", extensions: ["mp4"] }]
+    filters: [{ name: "Видео MP4", extensions: ["mp4"] }]
   });
   if (save.canceled || !save.filePath) return { canceled: true };
 
