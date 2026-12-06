@@ -20,3 +20,15 @@ npm start
 ```
 
 FFmpeg is detected from the app bundle or common Homebrew locations. Install it with `brew install ffmpeg` for local development.
+
+## JPEG XL photos
+
+AMMI checks whether a selected photo uses JPEG XL. If so, it looks for an FFmpeg build with the JPEG XL decoder, including Homebrew's `ffmpeg-full`. If no compatible decoder is available, AMMI reports the exact image instead of showing a long FFmpeg crash log.
+
+On Apple Silicon, install a compatible build with:
+
+```bash
+brew install ffmpeg-full
+```
+
+Standard FFmpeg packages do not always include the optional JPEG XL decoder.
