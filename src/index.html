@@ -1,60 +1,60 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AMMI — AutoMontage</title>
+  <title>AMMI — Автомонтаж</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand"><div class="brand-mark">A</div><div><strong>AMMI</strong><span>AutoMontage Studio</span></div></div>
-      <div class="version">EARLY ACCESS · 0.1</div>
+      <div class="brand"><div class="brand-mark">A</div><div><strong>AMMI</strong><span>Студия автоматического монтажа</span></div></div>
+      <div class="version">РАННИЙ ДОСТУП · 0.1</div>
     </header>
     <main>
       <section class="intro">
-        <div class="eyebrow">YOUR STORY, AUTOMATICALLY</div>
-        <h1>Turn photos into <em>video.</em></h1>
-        <p>Choose your images, add a soundtrack, and export a ready-to-publish MP4.</p>
+        <div class="eyebrow">ВАША ИСТОРИЯ — АВТОМАТИЧЕСКИ</div>
+        <h1>Превратите фото в <em>видео.</em></h1>
+        <p>Выберите фотографии, добавьте музыку и сохраните готовое видео MP4.</p>
       </section>
       <section class="workspace">
         <div class="panel media-panel">
-          <div class="section-heading"><div><span class="step">01</span><h2>Your media</h2></div><span id="photo-count" class="muted">0 photos</span></div>
+          <div class="section-heading"><div><span class="step">01</span><h2>Ваши материалы</h2></div><span id="photo-count" class="muted">0 фото</span></div>
           <div class="dropzone" id="dropzone">
             <div class="upload-icon">↑</div>
-            <strong>Bring your photos</strong>
-            <span>JPG, PNG, WEBP and more</span>
-            <button id="add-photos" class="button secondary">Choose photos</button>
+            <strong>Добавьте фотографии</strong>
+            <span>JPG, PNG, WEBP и другие</span>
+            <button id="add-photos" class="button secondary">Выбрать фото</button>
           </div>
-          <div id="photo-list" class="photo-list"><div class="empty-state">Your selected photos will appear here.</div></div>
+          <div id="photo-list" class="photo-list"><div class="empty-state">Выбранные фотографии появятся здесь.</div></div>
           <div class="audio-row">
             <div class="audio-icon">♫</div>
-            <div class="audio-info"><strong>Audio track</strong><span id="audio-name">No audio selected</span></div>
-            <button id="add-audio" class="text-button">Add audio +</button>
-            <button id="remove-audio" class="icon-button" title="Remove audio" hidden>×</button>
+            <div class="audio-info"><strong>Музыкальная дорожка</strong><span id="audio-name">Музыка не выбрана</span></div>
+            <button id="add-audio" class="text-button">Добавить музыку +</button>
+            <button id="remove-audio" class="icon-button" title="Удалить музыку" hidden>×</button>
           </div>
         </div>
         <div class="panel settings-panel">
-          <div class="section-heading"><div><span class="step">02</span><h2>Video settings</h2></div></div>
-          <label class="field-label">VIDEO FORMAT</label>
+          <div class="section-heading"><div><span class="step">02</span><h2>Настройки видео</h2></div></div>
+          <label class="field-label">ФОРМАТ ВИДЕО</label>
           <div class="format-options">
             <button class="format-option selected" data-format="16:9"><span class="format-preview landscape"></span><strong>YouTube</strong><small>16:9 · 1920 × 1080</small></button>
             <button class="format-option" data-format="9:16"><span class="format-preview portrait"></span><strong>Shorts / Reels</strong><small>9:16 · 1080 × 1920</small></button>
           </div>
-          <label class="field-label duration-label" for="duration">SECONDS PER PHOTO</label>
+          <label class="field-label duration-label" for="duration">ДЛИТЕЛЬНОСТЬ ФОТО</label>
           <div class="duration-control"><input id="duration" type="range" min="2" max="15" value="5"><strong><span id="duration-value">5</span> sec</strong></div>
           <div class="summary">
-            <div><span>Estimated duration</span><strong id="estimated-duration">00:00</strong></div>
-            <div><span>Export quality</span><strong>Full HD · H.264</strong></div>
+            <div><span>Длительность ролика</span><strong id="estimated-duration">00:00</strong></div>
+            <div><span>Качество</span><strong>Full HD · H.264</strong></div>
           </div>
-          <button id="export" class="button primary" disabled><span>✦</span> Create video</button>
-          <p class="privacy-note">⌑ Your files stay on this Mac. Nothing is uploaded.</p>
+          <button id="export" class="button primary" disabled><span>✦</span> Создать видео</button>
+          <p class="privacy-note">⌑ Файлы остаются на этом Mac. Ничего не отправляется в интернет.</p>
         </div>
       </section>
-      <div id="status" class="status" role="status">Ready when you are.</div>
+      <div id="status" class="status" role="status">Готово к работе.</div>
     </main>
-    <footer>AMMI <span>·</span> Made for creators</footer>
+    <footer>AMMI <span>·</span> Создано для авторов</footer>
   </div>
   <script src="renderer.js"></script>
 </body>
