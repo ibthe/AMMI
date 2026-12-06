@@ -1,0 +1,42 @@
+{
+  "name": "ammi",
+  "version": "0.1.0",
+  "description": "Simple local photo-to-video montage creator",
+  "main": "src/main.js",
+  "author": "ibthe",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac dmg zip --arm64"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.ibthe.ammi",
+    "productName": "AMMI",
+    "asar": true,
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "node_modules/ffmpeg-static/ffmpeg",
+        "to": "ffmpeg"
+      }
+    ],
+    "mac": {
+      "target": ["dmg", "zip"],
+      "category": "public.app-category.video",
+      "identity": null
+    },
+    "dmg": {
+      "sign": false
+    }
+  }
+}
