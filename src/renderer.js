@@ -13,7 +13,7 @@ function formatTime(seconds) {
 function refresh() {
   const count = state.images.length;
   const duration = Number($("duration").value);
-  photoCount.textContent = `${count} photo${count === 1 ? "" : "s"}`;
+  photoCount.textContent = `${count} ${count === 1 ? "фото" : "фото"}`;
   $("estimated-duration").textContent = formatTime(count * duration);
   $("duration-value").textContent = duration;
   exportButton.disabled = count === 0;
@@ -21,7 +21,7 @@ function refresh() {
   if (!count) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.textContent = "Your selected photos will appear here.";
+    empty.textContent = "Выбранные фотографии появятся здесь.";
     photoList.append(empty);
     return;
   }
@@ -39,7 +39,7 @@ $("add-photos").addEventListener("click", async () => {
   if (selected.length) {
     const existing = new Set(state.images);
     state.images.push(...selected.filter((item) => !existing.has(item)));
-    status.textContent = `Added ${selected.length} photo(s).`;
+    status.textContent = `Добавлено фотографий: ${selected.length}.`;
     refresh();
   }
 });
@@ -53,7 +53,7 @@ $("add-audio").addEventListener("click", async () => {
 });
 $("remove-audio").addEventListener("click", () => {
   state.audio = null;
-  $("audio-name").textContent = "No audio selected";
+  $("audio-name").textContent = "Музыка не выбрана";
   $("remove-audio").hidden = true;
 });
 document.querySelectorAll(".format-option").forEach((button) => {
@@ -65,8 +65,8 @@ document.querySelectorAll(".format-option").forEach((button) => {
 $("duration").addEventListener("input", refresh);
 exportButton.addEventListener("click", async () => {
   exportButton.disabled = true;
-  exportButton.textContent = "Creating video…";
-  status.textContent = "Rendering locally. Larger projects may take a few minutes.";
+  exportButton.textContent = "Создаём видео…";
+  status.textContent = "Идёт обработка на компьютере. Большой проект может занять несколько минут.";
   try {
     const result = await window.ammi.exportVideo({
       images: state.images,
@@ -74,11 +74,11 @@ exportButton.addEventListener("click", async () => {
       secondsPerPhoto: Number($("duration").value),
       format: state.format
     });
-    status.textContent = result.canceled ? "Export cancelled." : `Video saved: ${result.filePath}`;
+    status.textContent = result.canceled ? "Экспорт отменён." : `Видео сохранено: ${result.filePath}`;
   } catch (error) {
-    status.textContent = error.message || "Export failed.";
+    status.textContent = error.message || "Не удалось создать видео.";
   } finally {
-    exportButton.innerHTML = "<span>✦</span> Create video";
+    exportButton.innerHTML = "<span>✦</span> Создать видео";
     exportButton.disabled = state.images.length === 0;
   }
 });
