@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 
 const AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "caf"];
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp"];
@@ -57,12 +57,60 @@ async function selectAudioFiles(title) {
 ipcMain.handle("select-voice", () => selectAudioFiles("Выберите файлы голоса"));
 ipcMain.handle("select-music", () => selectAudioFiles("Выберите музыкальные файлы"));
 
-function locateFfmpeg() {
+function isJpegXlFile(filePath) {
+  if (path.extname(filePath).toLowerCase() === ".jxl") return true;
+  let descriptor;
+  try {
+    descriptor = fs.openSync(filePath, "r");
+    const header = Buffer.alloc(12);
+    const bytesRead = fs.readSync(descriptor, header, 0, header.length, 0);
+    if (bytesRead < 2) return false;
+
+    // JPEG XL codestream, container signature, or ISO-BMFF ftyp brand.
+    const rawCodestream = header[0] === 0xff && header[1] === 0x0a;
+    const container = bytesRead >= 8 && header.toString("ascii", 4, 8) === "JXL ";
+    const isoBmff = bytesRead >= 12 &&
+      header.toString("ascii", 4, 8) === "ftyp" &&
+      header.toString("ascii", 8, 12).startsWith("jxl");
+    return rawCodestream || container || isoBmff;
+  } catch {
+    return false;
+  } finally {
+    if (descriptor !== undefined) fs.closeSync(descriptor);
+  }
+}
+
+function supportsJpegXl(ffmpegPath) {
+  try {
+    const result = spawnSync(ffmpegPath, ["-hide_banner", "-decoders"], {
+      encoding: "utf8",
+      timeout: 10000,
+      maxBuffer: 4 * 1024 * 1024
+    });
+    return !result.error &&
+      result.status === 0 &&
+      /\\bjpegxl\\b/.test((result.stdout || "") + (result.stderr || ""));
+  } catch {
+    return false;
+  }
+}
+
+function locateFfmpeg(requiresJpegXl = false) {
   const bundled = app.isPackaged
     ? path.join(process.resourcesPath, "ffmpeg")
     : require("ffmpeg-static");
-  const candidates = [bundled, "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg"];
-  return candidates.find((candidate) => candidate && fs.existsSync(candidate));
+  const candidates = [
+    bundled,
+    "/opt/homebrew/bin/ffmpeg",
+    "/usr/local/bin/ffmpeg"
+  ].filter((candidate, index, all) =>
+    candidate && fs.existsSync(candidate) && all.indexOf(candidate) === index
+  );
+
+  if (requiresJpegXl) {
+    return candidates.find((candidate) => supportsJpegXl(candidate)) || null;
+  }
+  return candidates[0] || null;
 }
 
 function validateAudioFiles(files, label) {
@@ -97,8 +145,14 @@ ipcMain.handle("export-video", async (_event, options) => {
   validateAudioFiles(voiceFiles, "Голос");
   validateAudioFiles(musicFiles, "Музыка");
 
-  const ffmpeg = locateFfmpeg();
-  if (!ffmpeg) throw new Error("Не найден встроенный модуль обработки видео FFmpeg. Переустановите приложение AMMI.");
+  const jpegXlImage = images.find(isJpegXlFile);
+  const ffmpeg = locateFfmpeg(Boolean(jpegXlImage));
+  if (!ffmpeg && jpegXlImage) {
+    throw new Error(
+      `Фото «${path.basename(jpegXlImage)}» сохранено в формате JPEG XL, а доступная версия FFmpeg не умеет его декодировать. Установите FFmpeg с поддержкой JPEG XL через Homebrew (brew install ffmpeg) или сохраните это фото как JPEG/PNG и добавьте его снова.`
+    );
+  }
+  if (!ffmpeg) throw new Error("Не найден модуль обработки видео FFmpeg. Переустановите приложение AMMI.");
 
   const save = await dialog.showSaveDialog(mainWindow, {
     title: "Сохранить видео",
@@ -117,7 +171,7 @@ ipcMain.handle("export-video", async (_event, options) => {
     args.push("-loop", "1", "-framerate", "30", "-t", String(secondsPerPhoto), "-i", imagePath);
   }
   for (const audioPath of [...voiceFiles, ...musicFiles]) {
-    args.push("-i", audioPath);
+    args.push("-vn", "-i", audioPath);
   }
 
   const filters = images.map((_, index) =>
