@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-14
+    # macOS 14 hosted runners were retired by GitHub in November 2026.
+    # Use the supported Apple Silicon macOS 15 runner.
+    runs-on: macos-15
     steps:
       - name: Check out source
         uses: actions/checkout@v4
