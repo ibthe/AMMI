@@ -11,12 +11,8 @@ permissions:
 
 jobs:
   build:
-    # Test supported Apple Silicon runners from macOS 15 onward.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    # GitHub-hosted Apple Silicon runner with macOS 26.
+    runs-on: macos-26
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -31,7 +27,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AMMI-${{ matrix.os }}-arm64
+          name: AMMI-macOS-26-arm64
           path: |
             dist/*.dmg
             dist/*.zip
