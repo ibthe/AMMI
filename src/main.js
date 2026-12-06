@@ -101,6 +101,8 @@ function locateFfmpeg(requiresJpegXl = false) {
     : require("ffmpeg-static");
   const candidates = [
     bundled,
+    "/opt/homebrew/opt/ffmpeg-full/bin/ffmpeg",
+    "/usr/local/opt/ffmpeg-full/bin/ffmpeg",
     "/opt/homebrew/bin/ffmpeg",
     "/usr/local/bin/ffmpeg"
   ].filter((candidate, index, all) =>
