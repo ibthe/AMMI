@@ -273,8 +273,11 @@ ipcMain.handle("export-video", async (event, options) => {
   if (voiceFiles.length && musicFiles.length) {
     // Keep narration clear: music is a quiet bed and is dynamically ducked while speech is present.
     filters.push("[music]volume=0.30[musicbase]");
-    filters.push("[musicbase][voice]sidechaincompress=threshold=0.025:ratio=8:attack=25:release=650:makeup=1[ducked]");
-    filters.push("[voice]apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration + "[voicefinal]");
+    // The voice signal is needed by both the sidechain detector and the final mix.
+    // Split it explicitly: FFmpeg filter outputs cannot be consumed by two filters directly.
+    filters.push("[voice]asplit=2[voiceSidechain][voiceMix]");
+    filters.push("[musicbase][voiceSidechain]sidechaincompress=threshold=0.025:ratio=8:attack=25:release=650:makeup=1[ducked]");
+    filters.push("[voiceMix]apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration + "[voicefinal]");
     filters.push("[ducked]apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration + "[musicfinal]");
     filters.push("[voicefinal][musicfinal]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0,alimiter=limit=0.95,afade=t=in:st=0:d=0.8,afade=t=out:st=" +
       Math.max(0, totalDuration - 2) + ":d=" + Math.min(2, totalDuration) + "[outa]");
