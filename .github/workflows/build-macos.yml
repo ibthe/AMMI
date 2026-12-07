@@ -26,15 +26,20 @@ jobs:
         run: |
           brew install jpeg-xl
           mkdir -p build/jxl-smoke-test
-          cat > build/jxl-smoke-test/source.ppm <<'PPM'
-          P3
-          2 2
-          255
-          255 0 0 0 255 0 0 0 255 255 255 255
-          PPM
+          node <<'NODE'
+          const fs = require("node:fs");
+          const header = Buffer.from("P6\\n2 2\\n255\\n", "ascii");
+          const pixels = Buffer.from([
+            255, 0, 0, 0, 255, 0,
+            0, 0, 255, 255, 255, 255
+          ]);
+          fs.writeFileSync("build/jxl-smoke-test/source.ppm", Buffer.concat([header, pixels]));
+          NODE
           cjxl build/jxl-smoke-test/source.ppm build/jxl-smoke-test/source.jxl
           sips -s format png build/jxl-smoke-test/source.jxl --out build/jxl-smoke-test/converted.png
           test -s build/jxl-smoke-test/converted.png
+      - name: Validate application JavaScript
+        run: node --check src/main.js && node --check src/renderer.js && node --check src/preload.js
       - name: Build Apple Silicon app
         run: npm run dist:mac
       - name: Upload build artifacts
