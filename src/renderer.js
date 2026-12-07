@@ -87,6 +87,12 @@ function updateExportProgress(progress) {
     return;
   }
 
+  if (progress.stage === "cancelled") {
+    fill.classList.remove("indeterminate");
+    panel.hidden = true;
+    return;
+  }
+
   if (progress.stage === "error") {
     fill.classList.remove("indeterminate");
     $("progress-title").textContent = "Не удалось завершить обработку";
@@ -290,6 +296,7 @@ exportButton.addEventListener("click", async () => {
       format: state.format
     });
     status.textContent = result.canceled ? "Экспорт отменён." : `Видео сохранено: ${result.filePath}`;
+    if (result.canceled) updateExportProgress({ stage: "cancelled" });
   } catch (error) {
     updateExportProgress({ stage: "error" });
     status.textContent = error.message || "Не удалось создать видео.";
