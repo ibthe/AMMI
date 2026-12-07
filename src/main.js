@@ -225,9 +225,17 @@ ipcMain.handle("export-video", async (event, options) => {
     args.push("-vn", "-i", audioPath);
   }
 
-  const filters = images.map((_, index) =>
-    `[${index}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},setsar=1,fps=30,format=yuv420p[v${index}]`
-  );
+  // Slight overscan gives zoompan room to move without exposing empty edges.
+  const framesPerPhoto = Math.max(1, Math.round(secondsPerPhoto * 30));
+  const filters = images.map((_, index) => {
+    const zoomIn = index % 2 === 0;
+    const zoom = zoomIn
+      ? "if(eq(on,0),1.0,min(zoom+0.00055,1.08))"
+      : "if(eq(on,0),1.08,max(zoom-0.00055,1.0))";
+    const panDirection = index % 4 < 2 ? 1 : -1;
+    const x = "(iw-iw/zoom)/2+(on/max(1,d-1)-0.5)*(iw-iw/zoom)*0.7*" + panDirection;
+    return `[${index}:v]scale=${Math.round(width * 1.12)}:${Math.round(height * 1.12)}:force_original_aspect_ratio=increase,crop=${Math.round(width * 1.12)}:${Math.round(height * 1.12)},setsar=1,zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)/2':d=${framesPerPhoto}:s=${width}x${height}:fps=30,format=yuv420p[v${index}]`;
+  });
   filters.push(images.map((_, index) => `[v${index}]`).join("") + `concat=n=${images.length}:v=1:a=0[outv]`);
 
   const voiceStart = images.length;
@@ -263,13 +271,21 @@ ipcMain.handle("export-video", async (event, options) => {
   }
 
   if (voiceFiles.length && musicFiles.length) {
-    filters.push("[music]volume=0.22[background]");
-    filters.push("[voice][background]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0,alimiter=limit=0.95,apad=whole_dur=" +
-      totalDuration + "[outa]");
+    // Keep narration clear: music is a quiet bed and is dynamically ducked while speech is present.
+    filters.push("[music]volume=0.30[musicbase]");
+    filters.push("[musicbase][voice]sidechaincompress=threshold=0.025:ratio=8:attack=25:release=650:makeup=1[ducked]");
+    filters.push("[voice]apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration + "[voicefinal]");
+    filters.push("[ducked]apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration + "[musicfinal]");
+    filters.push("[voicefinal][musicfinal]amix=inputs=2:duration=longest:dropout_transition=2:normalize=0,alimiter=limit=0.95,afade=t=in:st=0:d=0.8,afade=t=out:st=" +
+      Math.max(0, totalDuration - 2) + ":d=" + Math.min(2, totalDuration) + "[outa]");
   } else if (voiceFiles.length) {
-    filters.push("[voice]alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
+    filters.push("[voice]apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration +
+      ",alimiter=limit=0.95,afade=t=in:st=0:d=0.15,afade=t=out:st=" +
+      Math.max(0, totalDuration - 0.5) + ":d=" + Math.min(0.5, totalDuration) + "[outa]");
   } else if (musicFiles.length) {
-    filters.push("[music]alimiter=limit=0.95,apad=whole_dur=" + totalDuration + "[outa]");
+    filters.push("[music]volume=0.30,apad=whole_dur=" + totalDuration + ",atrim=duration=" + totalDuration +
+      ",alimiter=limit=0.95,afade=t=in:st=0:d=1,afade=t=out:st=" +
+      Math.max(0, totalDuration - 2) + ":d=" + Math.min(2, totalDuration) + "[outa]");
   }
 
   args.push("-filter_complex", filters.join(";"), "-map", "[outv]");
