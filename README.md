@@ -1,9 +1,10 @@
 # AMMI — AutoMontage for macOS
 
-AMMI is a simple, local-first photo-to-video montage app. The first target is Apple Silicon Macs (M1 and newer).
+AMMI is a simple, local-first photo-to-video montage app. The first target is Apple Silicon Macs (M1 and newer), macOS 26 and newer.
 
 ## Features
-- Import multiple photos
+- Import multiple photos, including JPEG XL
+- JPEG XL photos are automatically converted to temporary PNG copies by macOS during export; originals are never modified
 - Add one or more voice recordings; recordings play in the selected order
 - Add one or more music files; play them sequentially or layer them simultaneously
 - Mix voice and music into one soundtrack, with the music lowered under the voice
@@ -21,14 +22,4 @@ npm start
 
 FFmpeg is detected from the app bundle or common Homebrew locations. Install it with `brew install ffmpeg` for local development.
 
-## JPEG XL photos
-
-AMMI checks whether a selected photo uses JPEG XL. If so, it looks for an FFmpeg build with the JPEG XL decoder, including Homebrew's `ffmpeg-full`. If no compatible decoder is available, AMMI reports the exact image instead of showing a long FFmpeg crash log.
-
-On Apple Silicon, install a compatible build with:
-
-```bash
-brew install ffmpeg-full
-```
-
-Standard FFmpeg packages do not always include the optional JPEG XL decoder.
+JPEG XL decoding uses the macOS image conversion utility and does not require a separate FFmpeg build with JPEG XL support.
