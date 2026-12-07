@@ -10,6 +10,7 @@ AMMI is a simple, local-first photo-to-video montage app. The first target is Ap
 - Mix voice and music into one soundtrack, with the music lowered under the voice
 - Choose YouTube 16:9 or Shorts 9:16
 - Set seconds per photo
+- Show live export progress: percentage, processed video duration, encoding speed, elapsed time, and estimated time remaining
 - Export MP4 (H.264/AAC) using FFmpeg
 
 All media is processed locally. No account or subscription is required.
