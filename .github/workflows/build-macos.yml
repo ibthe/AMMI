@@ -22,6 +22,14 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Verify native JPEG XL conversion
+        run: |
+          brew install jpeg-xl
+          mkdir -p build/jxl-smoke-test
+          printf 'P3\\n2 2\\n255\\n255 0 0 0 255 0 0 0 255 255 255 255\\n' > build/jxl-smoke-test/source.ppm
+          cjxl build/jxl-smoke-test/source.ppm build/jxl-smoke-test/source.jxl
+          sips -s format png build/jxl-smoke-test/source.jxl --out build/jxl-smoke-test/converted.png
+          test -s build/jxl-smoke-test/converted.png
       - name: Build Apple Silicon app
         run: npm run dist:mac
       - name: Upload build artifacts
