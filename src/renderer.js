@@ -12,10 +12,90 @@ const exportButton = $("export");
 const status = $("status");
 
 function formatTime(seconds) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
+  if (!Number.isFinite(seconds)) return "--:--";
+  const safeSeconds = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const remainder = safeSeconds % 60;
+  if (hours > 0) {
+    return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
+  }
   return `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
+
+function updateExportProgress(progress) {
+  const panel = $("progress-panel");
+  const fill = $("progress-fill");
+  const bar = $("progress-bar");
+  panel.hidden = false;
+
+  if (progress.stage === "waiting") {
+    $("progress-title").textContent = "Ожидание выбора места сохранения";
+    $("progress-percent").textContent = "…";
+    $("progress-time").textContent = "Экспорт ещё не начался";
+    $("progress-eta").textContent = "Сначала выберите, куда сохранить видео";
+    $("progress-elapsed").textContent = "";
+    $("progress-speed").textContent = "";
+    fill.classList.add("indeterminate");
+    fill.style.width = "35%";
+    bar.setAttribute("aria-valuenow", "0");
+    return;
+  }
+
+  if (progress.stage === "preparing") {
+    $("progress-title").textContent = "Подготовка фотографий и аудио";
+    $("progress-percent").textContent = "…";
+    $("progress-time").textContent = "Подготавливаем материалы к обработке";
+    $("progress-eta").textContent = "Расчёт времени начнётся после запуска кодирования";
+    $("progress-elapsed").textContent = "";
+    $("progress-speed").textContent = "";
+    fill.classList.add("indeterminate");
+    fill.style.width = "35%";
+    bar.setAttribute("aria-valuenow", "0");
+    return;
+  }
+
+  if (progress.stage === "encoding") {
+    const percent = Math.max(0, Math.min(99, Number(progress.percent) || 0));
+    fill.classList.remove("indeterminate");
+    fill.style.width = `${percent}%`;
+    bar.setAttribute("aria-valuenow", String(Math.round(percent)));
+    $("progress-title").textContent = "Создание видео";
+    $("progress-percent").textContent = `${Math.floor(percent)}%`;
+    $("progress-time").textContent =
+      `Готово ${formatTime(progress.processedSeconds)} из ${formatTime(progress.totalSeconds)}`;
+    $("progress-elapsed").textContent = `Прошло: ${formatTime(progress.elapsedSeconds)}`;
+    $("progress-speed").textContent = Number.isFinite(progress.speed) && progress.speed > 0
+      ? `Скорость: ${progress.speed.toFixed(1)}×`
+      : "Скорость: рассчитывается";
+    $("progress-eta").textContent = Number.isFinite(progress.remainingSeconds)
+      ? `Осталось примерно ${formatTime(progress.remainingSeconds)}`
+      : "Осталось: рассчитываем…";
+    return;
+  }
+
+  if (progress.stage === "completed") {
+    fill.classList.remove("indeterminate");
+    fill.style.width = "100%";
+    bar.setAttribute("aria-valuenow", "100");
+    $("progress-title").textContent = "Видео успешно создано";
+    $("progress-percent").textContent = "100%";
+    $("progress-time").textContent = `Готово ${formatTime(progress.totalSeconds)} из ${formatTime(progress.totalSeconds)}`;
+    $("progress-elapsed").textContent = `Время обработки: ${formatTime(progress.elapsedSeconds)}`;
+    $("progress-speed").textContent = "Файл готов к просмотру";
+    $("progress-eta").textContent = "Обработка завершена";
+    return;
+  }
+
+  if (progress.stage === "error") {
+    fill.classList.remove("indeterminate");
+    $("progress-title").textContent = "Не удалось завершить обработку";
+    $("progress-eta").textContent = "Проверьте сообщение об ошибке ниже";
+    $("progress-speed").textContent = "";
+  }
+}
+
+window.ammi.onExportProgress(updateExportProgress);
 
 function fileName(filePath) {
   return filePath.split(/[\\/]/).pop();
@@ -198,7 +278,8 @@ $("duration").addEventListener("input", refresh);
 exportButton.addEventListener("click", async () => {
   exportButton.disabled = true;
   exportButton.textContent = "Создаём видео…";
-  status.textContent = "Идёт обработка на компьютере. Большой проект может занять несколько минут.";
+  updateExportProgress({ stage: "waiting" });
+  status.textContent = "Выберите место сохранения видео, затем начнётся обработка.";
   try {
     const result = await window.ammi.exportVideo({
       images: state.images,
@@ -210,6 +291,7 @@ exportButton.addEventListener("click", async () => {
     });
     status.textContent = result.canceled ? "Экспорт отменён." : `Видео сохранено: ${result.filePath}`;
   } catch (error) {
+    updateExportProgress({ stage: "error" });
     status.textContent = error.message || "Не удалось создать видео.";
   } finally {
     exportButton.innerHTML = "<span>✦</span> Создать видео";
