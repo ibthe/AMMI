@@ -27,3 +27,21 @@
 .mode-option.selected{background:#55d6be1d;color:#6ee2cc}
 #music-mode-description{width:100%;margin:0 0 0 1px;color:#758397;font-size:9px}
 @media(max-width:950px){.audio-info span{max-width:190px}}
+
+
+/* Live export progress */
+.progress-panel{margin-top:14px;padding:13px 14px;background:#111722;border:1px solid #ffffff10;border-radius:11px}
+.progress-panel[hidden]{display:none}
+.progress-heading,.progress-details,.progress-subdetails{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.progress-heading strong{font-size:11px;color:#e7edf5}
+.progress-heading span{font-size:12px;font-weight:800;color:#55d6be;font-variant-numeric:tabular-nums}
+.progress-track{height:7px;margin-top:11px;background:#293344;border-radius:20px;overflow:hidden}
+.progress-fill{height:100%;width:0%;background:#55d6be;border-radius:20px;transition:width .35s ease}
+.progress-fill.indeterminate{width:35%;animation:progress-slide 1.25s ease-in-out infinite}
+@keyframes progress-slide{0%{transform:translateX(-110%)}100%{transform:translateX(310%)}}
+.progress-details{margin-top:10px}
+.progress-details span{font-size:9px;color:#91a0b4}
+.progress-details strong{font-size:10px;color:#55d6be;text-align:right}
+.progress-subdetails{margin-top:6px}
+.progress-subdetails span{font-size:9px;color:#718096;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.progress-fill{transition:none}.progress-fill.indeterminate{animation:none;width:55%}}
