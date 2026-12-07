@@ -80,6 +80,23 @@
             <div><span>Качество</span><strong>Full HD · H.264</strong></div>
           </div>
           <button id="export" class="button primary" disabled><span>✦</span> Создать видео</button>
+          <div id="progress-panel" class="progress-panel" hidden aria-live="polite">
+            <div class="progress-heading">
+              <strong id="progress-title">Подготовка к обработке</strong>
+              <span id="progress-percent">0%</span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-label="Прогресс создания видео" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <div class="progress-details">
+              <span id="progress-time">Собрано 00:00 из 00:00</span>
+              <strong id="progress-eta">Осталось: рассчитываем…</strong>
+            </div>
+            <div class="progress-subdetails">
+              <span id="progress-elapsed">Прошло: 00:00</span>
+              <span id="progress-speed">Скорость: —</span>
+            </div>
+          </div>
           <p class="privacy-note">⌑ Файлы остаются на этом Mac. Ничего не отправляется в интернет.</p>
         </div>
       </section>
