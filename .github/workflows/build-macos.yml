@@ -26,7 +26,12 @@ jobs:
         run: |
           brew install jpeg-xl
           mkdir -p build/jxl-smoke-test
-          printf 'P3\\n2 2\\n255\\n255 0 0 0 255 0 0 0 255 255 255 255\\n' > build/jxl-smoke-test/source.ppm
+          cat > build/jxl-smoke-test/source.ppm <<'PPM'
+          P3
+          2 2
+          255
+          255 0 0 0 255 0 0 0 255 255 255 255
+          PPM
           cjxl build/jxl-smoke-test/source.ppm build/jxl-smoke-test/source.jxl
           sips -s format png build/jxl-smoke-test/source.jxl --out build/jxl-smoke-test/converted.png
           test -s build/jxl-smoke-test/converted.png
