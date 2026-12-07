@@ -57,6 +57,19 @@ async function selectAudioFiles(title) {
 ipcMain.handle("select-voice", () => selectAudioFiles("Выберите файлы голоса"));
 ipcMain.handle("select-music", () => selectAudioFiles("Выберите музыкальные файлы"));
 
+function sendExportProgress(event, progress) {
+  if (event?.sender && !event.sender.isDestroyed()) {
+    event.sender.send("export-progress", progress);
+  }
+}
+
+function parseProgressTime(value) {
+  if (typeof value !== "string") return 0;
+  const parts = value.split(":").map(Number);
+  if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return 0;
+  return parts[0] * 3600 + parts[1] * 60 + parts[2];
+}
+
 function isJpegXlFile(filePath) {
   if (path.extname(filePath).toLowerCase() === ".jxl") return true;
   let descriptor;
@@ -158,7 +171,7 @@ function validateAudioFiles(files, label) {
   }
 }
 
-ipcMain.handle("export-video", async (_event, options) => {
+ipcMain.handle("export-video", async (event, options) => {
   const { images, secondsPerPhoto, format } = options || {};
   const voiceFiles = options?.voiceFiles ?? [];
   const musicFiles = options?.musicFiles ?? [];
@@ -186,13 +199,23 @@ ipcMain.handle("export-video", async (_event, options) => {
   });
   if (save.canceled || !save.filePath) return { canceled: true };
 
+  const exportStartedAt = Date.now();
+  const totalDuration = images.length * secondsPerPhoto;
+  sendExportProgress(event, {
+    stage: "preparing",
+    percent: 0,
+    processedSeconds: 0,
+    totalSeconds: totalDuration,
+    elapsedSeconds: 0,
+    remainingSeconds: null,
+    speed: null
+  });
   const preparedImages = await prepareImagesForExport(images);
   const exportImages = preparedImages.paths;
 
   const portrait = format === "9:16";
   const width = portrait ? 1080 : 1920;
   const height = portrait ? 1920 : 1080;
-  const totalDuration = images.length * secondsPerPhoto;
   const args = ["-y", "-hide_banner"];
 
   for (const imagePath of exportImages) {
@@ -257,17 +280,90 @@ ipcMain.handle("export-video", async (_event, options) => {
   }
 
   args.push("-t", String(totalDuration), "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-    "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart", save.filePath);
+    "-pix_fmt", "yuv420p", "-r", "30", "-movflags", "+faststart",
+    "-progress", "pipe:1", "-nostats", save.filePath);
 
   try {
     return await new Promise((resolve, reject) => {
       const child = spawn(ffmpeg, args);
+      const encodingStartedAt = Date.now();
       let errorText = "";
-      child.stderr.on("data", (chunk) => { errorText += chunk.toString(); });
-      child.on("error", reject);
+      let progressBuffer = "";
+      let progressValues = {};
+
+      const emitProgress = () => {
+        const rawTime = progressValues.out_time_us ?? progressValues.out_time_ms;
+        let processedSeconds = Number(rawTime) / 1000000;
+        if (!Number.isFinite(processedSeconds) || processedSeconds < 0) {
+          processedSeconds = parseProgressTime(progressValues.out_time || "00:00:00");
+        }
+        processedSeconds = Math.min(totalDuration, Math.max(0, processedSeconds));
+
+        const elapsedEncoding = Math.max(0.1, (Date.now() - encodingStartedAt) / 1000);
+        const elapsedTotal = Math.max(0, (Date.now() - exportStartedAt) / 1000);
+        const reportedSpeed = Number.parseFloat(String(progressValues.speed || "").replace(/x$/i, ""));
+        const effectiveSpeed = Number.isFinite(reportedSpeed) && reportedSpeed > 0
+          ? reportedSpeed
+          : processedSeconds > 0 ? processedSeconds / elapsedEncoding : 0;
+        const remainingSeconds = effectiveSpeed > 0
+          ? Math.max(0, (totalDuration - processedSeconds) / effectiveSpeed)
+          : null;
+        const percent = totalDuration > 0
+          ? Math.min(99, Math.max(0, (processedSeconds / totalDuration) * 100))
+          : 0;
+
+        sendExportProgress(event, {
+          stage: "encoding",
+          percent,
+          processedSeconds,
+          totalSeconds: totalDuration,
+          elapsedSeconds: elapsedTotal,
+          remainingSeconds,
+          speed: effectiveSpeed > 0 ? effectiveSpeed : null
+        });
+      };
+
+      child.stdout.on("data", (chunk) => {
+        progressBuffer += chunk.toString();
+        const lines = progressBuffer.split(/\r?\n/);
+        progressBuffer = lines.pop() || "";
+        for (const line of lines) {
+          const separator = line.indexOf("=");
+          if (separator < 0) continue;
+          const key = line.slice(0, separator);
+          const value = line.slice(separator + 1);
+          progressValues[key] = value;
+          if (key === "progress") {
+            emitProgress();
+            progressValues = {};
+          }
+        }
+      });
+
+      child.stderr.on("data", (chunk) => {
+        errorText = (errorText + chunk.toString()).slice(-12000);
+      });
+      child.on("error", (error) => {
+        sendExportProgress(event, { stage: "error", message: error.message });
+        reject(error);
+      });
       child.on("close", (code) => {
-        if (code === 0) resolve({ canceled: false, filePath: save.filePath });
-        else reject(new Error(errorText.slice(-1800) || `FFmpeg завершился с кодом ${code}`));
+        if (code === 0) {
+          sendExportProgress(event, {
+            stage: "completed",
+            percent: 100,
+            processedSeconds: totalDuration,
+            totalSeconds: totalDuration,
+            elapsedSeconds: Math.max(0, (Date.now() - exportStartedAt) / 1000),
+            remainingSeconds: 0,
+            speed: null
+          });
+          resolve({ canceled: false, filePath: save.filePath });
+        } else {
+          const message = errorText.slice(-1800) || `FFmpeg завершился с кодом ${code}`;
+          sendExportProgress(event, { stage: "error", message });
+          reject(new Error(message));
+        }
       });
     });
   } finally {
