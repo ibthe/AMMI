@@ -2,6 +2,7 @@ const state = {
   images: [],
   videos: [],
   analysis: [],
+  montagePlan: null,
   voice: [],
   music: [],
   musicMode: "sequence",
@@ -175,6 +176,7 @@ function renderVideos() {
     });
   }
   $("analyze-videos").disabled = state.videos.length === 0;
+  $("create-montage-plan").disabled = !state.analysis.some((item) => !item.error);
 }
 
 function renderAnalysis() {
@@ -199,6 +201,41 @@ function renderAnalysis() {
       card.append(details, scene);
     }
     container.append(card);
+  });
+}
+
+function renderMontagePlan() {
+  const container = $("montage-plan");
+  container.replaceChildren();
+  const plan = state.montagePlan;
+  if (!plan) return;
+
+  const summary = document.createElement("article");
+  summary.className = "analysis-card";
+  const heading = document.createElement("strong");
+  heading.textContent = `Черновой план: ${plan.shotCount} сцен · ${formatTime(plan.totalDurationSeconds)}`;
+  const note = document.createElement("p");
+  note.textContent = "Сцены расположены в исходном порядке. На этом этапе AMMI сохраняет весь обнаруженный материал и не утверждает, что уже распознаёт смысл событий.";
+  summary.append(heading, note);
+  container.append(summary);
+
+  plan.shots.forEach((shot) => {
+    const row = document.createElement("article");
+    row.className = "analysis-card";
+    const title = document.createElement("strong");
+    title.textContent = `${String(shot.sceneIndex).padStart(2, "0")} · ${shot.sourceName}`;
+    const details = document.createElement("p");
+    details.textContent = `Исходник ${formatTime(shot.sourceStart)}–${formatTime(shot.sourceEnd)} · длительность ${shot.durationSeconds.toFixed(2)} с · позиция в фильме ${formatTime(shot.timelineStart)}${shot.reviewFlag ? " · требует проверки: " + shot.reviewFlag : ""}`;
+    row.append(title, details);
+    container.append(row);
+  });
+
+  const skipped = plan.sources.filter((source) => source.status !== "included");
+  skipped.forEach((source) => {
+    const warning = document.createElement("p");
+    warning.className = "empty-state";
+    warning.textContent = `Источник пропущен: ${source.name}. ${source.error || ""}`;
+    container.append(warning);
   });
 }
 
@@ -354,6 +391,22 @@ $("analyze-videos").addEventListener("click", async () => {
   } finally {
     button.disabled = state.videos.length === 0;
     button.textContent = "Проанализировать материалы";
+  }
+});
+
+$("create-montage-plan").addEventListener("click", async () => {
+  const button = $("create-montage-plan");
+  button.disabled = true;
+  button.textContent = "Строим план…";
+  try {
+    state.montagePlan = await window.ammi.buildMontagePlan(state.analysis);
+    renderMontagePlan();
+    status.textContent = `План сформирован: ${state.montagePlan.shotCount} сцен, ${formatTime(state.montagePlan.totalDurationSeconds)}. Весь материал сохранён.`;
+  } catch (error) {
+    status.textContent = error.message || "Не удалось сформировать монтажный план.";
+  } finally {
+    button.textContent = "Сформировать монтажный план";
+    button.disabled = !state.analysis.some((item) => !item.error);
   }
 });
 
