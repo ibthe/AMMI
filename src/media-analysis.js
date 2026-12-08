@@ -53,7 +53,7 @@ async function analyzeVideo(ffmpeg, filePath) {
     throw new Error("Исходный файл не найден.");
   }
 
-  const infoOutput = await runFfmpeg(ffmpeg, ["-hide_banner", "-i", filePath, "-f", "null", "-"]);
+  const infoOutput = await runFfmpeg(ffmpeg, ["-hide_banner", "-i", filePath, "-t", "0.01", "-f", "null", "-"]);
   const media = parseMediaInfo(infoOutput);
   const sceneOutput = await runFfmpeg(ffmpeg, [
     "-hide_banner", "-i", filePath,
