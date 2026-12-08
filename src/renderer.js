@@ -1,5 +1,7 @@
 const state = {
   images: [],
+  videos: [],
+  analysis: [],
   voice: [],
   music: [],
   musicMode: "sequence",
@@ -55,6 +57,30 @@ function updateExportProgress(progress) {
     return;
   }
 
+  if (progress.stage === "analysis") {
+    fill.classList.add("indeterminate");
+    fill.style.width = "35%";
+    $("progress-title").textContent = "Анализ исходных видеозаписей";
+    $("progress-percent").textContent = `${progress.currentIndex}/${progress.totalFiles}`;
+    $("progress-time").textContent = progress.currentFile || "Подготовка анализа";
+    $("progress-eta").textContent = "Определяем параметры и границы сцен";
+    $("progress-elapsed").textContent = "";
+    $("progress-speed").textContent = "";
+    return;
+  }
+
+  if (progress.stage === "analysis-completed") {
+    fill.classList.remove("indeterminate");
+    fill.style.width = "100%";
+    $("progress-title").textContent = "Анализ исходников завершён";
+    $("progress-percent").textContent = "100%";
+    $("progress-time").textContent = `Проверено файлов: ${progress.totalFiles}`;
+    $("progress-eta").textContent = "Результаты анализа показаны в списке материалов";
+    $("progress-elapsed").textContent = "";
+    $("progress-speed").textContent = "";
+    return;
+  }
+
   if (progress.stage === "encoding") {
     const percent = Math.max(0, Math.min(99, Number(progress.percent) || 0));
     fill.classList.remove("indeterminate");
@@ -105,6 +131,73 @@ window.ammi.onExportProgress(updateExportProgress);
 
 function fileName(filePath) {
   return filePath.split(/[\\/]/).pop();
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return "размер неизвестен";
+  const units = ["Б", "КБ", "МБ", "ГБ"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+function renderVideos() {
+  const list = $("video-list");
+  list.replaceChildren();
+  if (!state.videos.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "Исходные видеозаписи ещё не добавлены.";
+    list.append(empty);
+  } else {
+    state.videos.forEach((file) => {
+      const row = document.createElement("div");
+      row.className = "video-row";
+      const name = document.createElement("strong");
+      name.textContent = file.split(/[\\/]/).pop();
+      name.title = file;
+      const remove = document.createElement("button");
+      remove.className = "track-action remove-track";
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Удалить видео";
+      remove.addEventListener("click", () => {
+        state.videos = state.videos.filter((item) => item !== file);
+        state.analysis = state.analysis.filter((item) => item.path !== file);
+        renderVideos();
+        renderAnalysis();
+      });
+      row.append(name, remove);
+      list.append(row);
+    });
+  }
+  $("analyze-videos").disabled = state.videos.length === 0;
+}
+
+function renderAnalysis() {
+  const container = $("analysis-results");
+  container.replaceChildren();
+  state.analysis.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "analysis-card";
+    const heading = document.createElement("strong");
+    heading.textContent = item.name;
+    card.append(heading);
+    if (item.error) {
+      const error = document.createElement("p");
+      error.textContent = "Ошибка анализа: " + item.error;
+      card.append(error);
+    } else {
+      const duration = formatTime(item.durationSeconds || 0);
+      const details = document.createElement("p");
+      details.textContent = `${item.width}×${item.height} · ${item.frameRate || "—"} FPS · ${duration} · ${formatBytes(item.sizeBytes)}`;
+      const scene = document.createElement("p");
+      scene.textContent = `Обнаружено вероятных смен сцен: ${item.detectedSceneChanges}. Это техническая разметка, не распознавание смысла происходящего.`;
+      card.append(details, scene);
+    }
+    container.append(card);
+  });
 }
 
 function renderTrackList(containerId, files, kind) {
@@ -215,6 +308,7 @@ function refresh() {
     });
   }
   renderAudio();
+  renderVideos();
 }
 
 function appendUnique(target, selected) {
@@ -223,6 +317,43 @@ function appendUnique(target, selected) {
   target.push(...fresh);
   return fresh.length;
 }
+
+$("add-videos").addEventListener("click", async () => {
+  try {
+    const selected = await window.ammi.selectVideos();
+    if (selected.length) {
+      const added = appendUnique(state.videos, selected);
+      state.analysis = [];
+      status.textContent = added ? `Добавлено исходных видео: ${added}.` : "Эти видео уже добавлены.";
+      renderVideos();
+      renderAnalysis();
+    }
+  } catch (error) {
+    status.textContent = error.message || "Не удалось добавить видеозаписи.";
+  }
+});
+
+$("analyze-videos").addEventListener("click", async () => {
+  const button = $("analyze-videos");
+  button.disabled = true;
+  button.textContent = "Идёт анализ…";
+  state.analysis = [];
+  renderAnalysis();
+  updateExportProgress({ stage: "analysis", currentIndex: 0, totalFiles: state.videos.length });
+  try {
+    state.analysis = await window.ammi.analyzeVideos(state.videos);
+    renderAnalysis();
+    const failed = state.analysis.filter((item) => item.error).length;
+    status.textContent = failed
+      ? `Анализ завершён. Не удалось обработать файлов: ${failed}.`
+      : `Анализ завершён: проверено файлов ${state.analysis.length}.`;
+  } catch (error) {
+    status.textContent = error.message || "Не удалось проанализировать материалы.";
+  } finally {
+    button.disabled = state.videos.length === 0;
+    button.textContent = "Проанализировать материалы";
+  }
+});
 
 $("add-photos").addEventListener("click", async () => {
   try {
