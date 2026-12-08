@@ -233,7 +233,8 @@ ipcMain.handle("export-video", async (event, options) => {
       ? "if(eq(on,0),1.0,min(zoom+0.00055,1.08))"
       : "if(eq(on,0),1.08,max(zoom-0.00055,1.0))";
     const panDirection = index % 4 < 2 ? 1 : -1;
-    const x = "(iw-iw/zoom)/2+(on/max(1,d-1)-0.5)*(iw-iw/zoom)*0.7*" + panDirection;
+    const panFrames = Math.max(1, framesPerPhoto - 1);
+    const x = "(iw-iw/zoom)/2+(on/" + panFrames + "-0.5)*(iw-iw/zoom)*0.7*" + panDirection;
     return `[${index}:v]scale=${Math.round(width * 1.12)}:${Math.round(height * 1.12)}:force_original_aspect_ratio=increase,crop=${Math.round(width * 1.12)}:${Math.round(height * 1.12)},setsar=1,zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)/2':d=${framesPerPhoto}:s=${width}x${height}:fps=30,format=yuv420p[v${index}]`;
   });
   filters.push(images.map((_, index) => `[v${index}]`).join("") + `concat=n=${images.length}:v=1:a=0[outv]`);
