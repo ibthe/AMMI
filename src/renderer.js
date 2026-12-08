@@ -46,7 +46,7 @@ function updateExportProgress(progress) {
   }
 
   if (progress.stage === "preparing") {
-    $("progress-title").textContent = "Подготовка фотографий и аудио";
+    $("progress-title").textContent = "Подготовка материалов к монтажу";
     $("progress-percent").textContent = "…";
     $("progress-time").textContent = "Подготавливаем материалы к обработке";
     $("progress-eta").textContent = "Расчёт времени начнётся после запуска кодирования";
@@ -168,6 +168,8 @@ function renderVideos() {
       remove.addEventListener("click", () => {
         state.videos = state.videos.filter((item) => item !== file);
         state.analysis = state.analysis.filter((item) => item.path !== file);
+        state.montagePlan = null;
+        renderMontagePlan();
         renderVideos();
         renderAnalysis();
       });
@@ -177,6 +179,7 @@ function renderVideos() {
   }
   $("analyze-videos").disabled = state.videos.length === 0;
   $("create-montage-plan").disabled = !state.analysis.some((item) => !item.error);
+  $("render-montage").disabled = !state.montagePlan || state.montagePlan.shotCount === 0;
 }
 
 function renderAnalysis() {
@@ -208,6 +211,7 @@ function renderMontagePlan() {
   const container = $("montage-plan");
   container.replaceChildren();
   const plan = state.montagePlan;
+  $("render-montage").disabled = !plan || plan.shotCount === 0;
   if (!plan) return;
 
   const summary = document.createElement("article");
@@ -412,6 +416,28 @@ $("create-montage-plan").addEventListener("click", async () => {
   } finally {
     button.textContent = "Сформировать монтажный план";
     button.disabled = !state.analysis.some((item) => !item.error);
+  }
+});
+
+$("render-montage").addEventListener("click", async () => {
+  const button = $("render-montage");
+  if (!state.montagePlan || !state.montagePlan.shotCount) return;
+  button.disabled = true;
+  button.textContent = "Создаём MP4…";
+  updateExportProgress({ stage: "waiting" });
+  status.textContent = "Выберите место сохранения автоматического видеомонтажа.";
+  try {
+    const result = await window.ammi.renderMontage(state.analysis, state.format);
+    status.textContent = result.canceled
+      ? "Экспорт видеомонтажа отменён."
+      : `Видеомонтаж сохранён: ${result.filePath}`;
+    if (result.canceled) updateExportProgress({ stage: "cancelled" });
+  } catch (error) {
+    updateExportProgress({ stage: "error" });
+    status.textContent = error.message || "Не удалось создать видеомонтаж.";
+  } finally {
+    button.textContent = "Создать видеомонтаж MP4";
+    button.disabled = !state.montagePlan || state.montagePlan.shotCount === 0;
   }
 });
 
