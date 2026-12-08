@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const { analyzeVideo } = require("./media-analysis");
 const { buildEditDecisionList } = require("./automatic-montage");
+const { renderVideo } = require("./video-renderer");
 
 const AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "caf"];
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "jxl"];
@@ -119,6 +120,69 @@ ipcMain.handle("build-montage-plan", async (_event, analyses) => {
     return item;
   });
   return buildEditDecisionList(safeAnalyses);
+});
+
+ipcMain.handle("render-montage", async (event, payload) => {
+  const analyses = payload?.analyses;
+  const format = payload?.format;
+  if (!Array.isArray(analyses) || analyses.length === 0) {
+    throw new Error("Сначала проанализируйте исходные видеозаписи.");
+  }
+  const safeAnalyses = analyses.map((item) => {
+    if (!item || typeof item.path !== "string" ||
+        !VIDEO_EXTENSIONS.includes(path.extname(item.path).slice(1).toLowerCase())) {
+      throw new Error("В монтажном плане обнаружен некорректный исходный файл.");
+    }
+    if (!fs.existsSync(item.path) || !fs.statSync(item.path).isFile()) {
+      throw new Error(`Исходный файл больше недоступен: ${item.name || path.basename(item.path)}`);
+    }
+    return item;
+  });
+
+  const plan = buildEditDecisionList(safeAnalyses);
+  const ffmpeg = locateFfmpeg();
+  if (!ffmpeg) throw new Error("Не найден FFmpeg. Переустановите AMMI.");
+
+  const portrait = format === "9:16";
+  if (!portrait && format !== "16:9") throw new Error("Выбран неизвестный формат видео.");
+  const save = await dialog.showSaveDialog(mainWindow, {
+    title: "Сохранить автоматический видеомонтаж",
+    defaultPath: path.join(app.getPath("videos"), "AMMI-montage.mp4"),
+    filters: [{ name: "Видео MP4", extensions: ["mp4"] }]
+  });
+  if (save.canceled || !save.filePath) return { canceled: true };
+
+  const startedAt = Date.now();
+  sendExportProgress(event, {
+    stage: "preparing",
+    percent: 0,
+    processedSeconds: 0,
+    totalSeconds: plan.totalDurationSeconds,
+    elapsedSeconds: 0,
+    remainingSeconds: null,
+    speed: null
+  });
+  try {
+    const result = await renderVideo(ffmpeg, plan, format, save.filePath, (progress) => {
+      sendExportProgress(event, {
+        ...progress,
+        elapsedSeconds: Math.max(0, (Date.now() - startedAt) / 1000)
+      });
+    });
+    sendExportProgress(event, {
+      stage: "completed",
+      percent: 100,
+      processedSeconds: result.totalDurationSeconds,
+      totalSeconds: result.totalDurationSeconds,
+      elapsedSeconds: Math.max(0, (Date.now() - startedAt) / 1000),
+      remainingSeconds: 0,
+      speed: null
+    });
+    return { canceled: false, filePath: result.filePath, totalDurationSeconds: result.totalDurationSeconds };
+  } catch (error) {
+    sendExportProgress(event, { stage: "error", message: error.message });
+    throw error;
+  }
 });
 
 ipcMain.handle("select-images", async () => {
