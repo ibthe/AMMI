@@ -3,6 +3,7 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const { analyzeVideo } = require("./media-analysis");
+const { buildEditDecisionList } = require("./automatic-montage");
 
 const AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "caf"];
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "jxl"];
@@ -102,6 +103,22 @@ ipcMain.handle("analyze-videos", async (event, filePaths) => {
   }
   sendExportProgress(event, { stage: "analysis-completed", percent: 100, totalFiles: filePaths.length });
   return results;
+});
+
+ipcMain.handle("build-montage-plan", async (_event, analyses) => {
+  if (!Array.isArray(analyses) || analyses.length === 0) {
+    throw new Error("Сначала выполните анализ исходных видеозаписей.");
+  }
+  const safeAnalyses = analyses.map((item) => {
+    if (!item || typeof item.path !== "string" || !VIDEO_EXTENSIONS.includes(path.extname(item.path).slice(1).toLowerCase())) {
+      throw new Error("В монтажном плане обнаружен некорректный исходный файл.");
+    }
+    if (!fs.existsSync(item.path)) {
+      throw new Error(`Исходный файл больше недоступен: ${item.name || path.basename(item.path)}`);
+    }
+    return item;
+  });
+  return buildEditDecisionList(safeAnalyses);
 });
 
 ipcMain.handle("select-images", async () => {
