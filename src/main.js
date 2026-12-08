@@ -82,7 +82,16 @@ ipcMain.handle("analyze-videos", async (event, filePaths) => {
       totalFiles: filePaths.length
     });
     try {
-      results.push(await analyzeVideo(ffmpeg, filePaths[index]));
+      results.push(await analyzeVideo(ffmpeg, filePaths[index], (fraction) => {
+        const percent = Math.round(((index + fraction) / filePaths.length) * 100);
+        sendExportProgress(event, {
+          stage: "analysis",
+          percent,
+          currentIndex: index + 1,
+          totalFiles: filePaths.length,
+          currentFile: path.basename(filePaths[index])
+        });
+      }));
     } catch (error) {
       results.push({
         path: filePaths[index],
