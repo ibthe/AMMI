@@ -19,9 +19,34 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.23.0
       - name: Install dependencies
         run: npm install
+      - name: Install the pinned HyperFrames browser
+        run: |
+          npm run hyperframes:browser
+          BROWSER_BIN="$(find "$HOME/.cache" -type f -name chrome-headless-shell -perm -111 -print -quit)"
+          if [ -z "$BROWSER_BIN" ]; then
+            echo "::error::HyperFrames did not install chrome-headless-shell in the expected cache."
+            find "$HOME/.cache" -maxdepth 6 -type f | head -200
+            exit 1
+          fi
+          echo "Found browser: $BROWSER_BIN"
+          "$BROWSER_BIN" --version
+          mkdir -p build/hyperframes-browser
+          cp -R "$(dirname "$BROWSER_BIN")/." build/hyperframes-browser/
+          test -x build/hyperframes-browser/chrome-headless-shell
+      - name: Verify HyperFrames runtime and browser package
+        run: |
+          node --input-type=module <<'NODE'
+          import { createRenderJob, executeRenderJob } from "@hyperframes/producer";
+          if (typeof createRenderJob !== "function" || typeof executeRenderJob !== "function") {
+            throw new Error("HyperFrames Producer API is not available.");
+          }
+          console.log("HyperFrames Producer API loaded under Node", process.versions.node);
+          NODE
+          test -x build/hyperframes-browser/chrome-headless-shell
+          npm ls electron @hyperframes/producer hyperframes
       - name: Verify native JPEG XL conversion
         run: |
           brew install jpeg-xl
