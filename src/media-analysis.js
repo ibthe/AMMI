@@ -5,16 +5,19 @@ const fs = require("node:fs");
 function runFfmpeg(ffmpeg, args, onStderr) {
   return new Promise((resolve, reject) => {
     const child = spawn(ffmpeg, args);
-    let stderr = "";
+    let stderrHead = "";
+    let stderrTail = "";
     child.stderr.on("data", (chunk) => {
       const text = chunk.toString();
-      stderr = (stderr + text).slice(-50000);
+      if (stderrHead.length < 20000) stderrHead += text.slice(0, 20000 - stderrHead.length);
+      stderrTail = (stderrTail + text).slice(-30000);
       onStderr?.(text);
     });
     child.on("error", reject);
     child.on("close", (code) => {
+      const stderr = stderrHead + "\n...\n" + stderrTail;
       if (code === 0) resolve(stderr);
-      else reject(new Error(stderr.slice(-3000) || "FFmpeg завершился с кодом " + code));
+      else reject(new Error(stderrTail.slice(-3000) || "FFmpeg завершился с кодом " + code));
     });
   });
 }
@@ -25,8 +28,9 @@ function parseMediaInfo(stderr) {
     ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3])
     : null;
 
-  const videoLine = stderr.split(/\r?\n/).find((line) => /Stream #.*Video:/.test(line)) || "";
-  const audioLine = stderr.split(/\r?\n/).find((line) => /Stream #.*Audio:/.test(line)) || "";
+  const lines = stderr.split(/\r?\n/);
+  const videoLine = lines.find((line) => /Stream #.*Video:/.test(line)) || "";
+  const audioLine = lines.find((line) => /Stream #.*Audio:/.test(line)) || "";
   const dimensions = videoLine.match(/(\d{2,5})x(\d{2,5})(?:\s|,|\[|$)/);
   const frameRate = videoLine.match(/(\d+(?:\.\d+)?)\s*fps/);
   const codec = videoLine.match(/Video:\s*([^,\s]+)/);
@@ -53,17 +57,42 @@ async function analyzeVideo(ffmpeg, filePath) {
     throw new Error("Исходный файл не найден.");
   }
 
-  const infoOutput = await runFfmpeg(ffmpeg, ["-hide_banner", "-i", filePath, "-t", "0.01", "-f", "null", "-"]);
+  const infoOutput = await runFfmpeg(ffmpeg, [
+    "-hide_banner", "-i", filePath, "-t", "0.01", "-f", "null", "-"
+  ]);
   const media = parseMediaInfo(infoOutput);
-  const sceneOutput = await runFfmpeg(ffmpeg, [
+
+  const sceneTimes = [];
+  let sceneBuffer = "";
+  const collectSceneLines = (chunk) => {
+    sceneBuffer += chunk;
+    const lines = sceneBuffer.split(/\r?\n/);
+    sceneBuffer = lines.pop() || "";
+    for (const line of lines) {
+      const match = line.match(/pts_time:([0-9]+(?:\.[0-9]+)?)/);
+      if (!match) continue;
+      const time = Number(match[1]);
+      if (Number.isFinite(time) && time > 0 &&
+          (sceneTimes.length === 0 || time - sceneTimes[sceneTimes.length - 1] > 0.5)) {
+        sceneTimes.push(time);
+      }
+    }
+  };
+
+  await runFfmpeg(ffmpeg, [
     "-hide_banner", "-i", filePath,
     "-vf", "select='gt(scene,0.30)',showinfo",
     "-an", "-f", "null", "-"
-  ]);
-  const sceneTimes = [...sceneOutput.matchAll(/pts_time:([0-9]+(?:\.[0-9]+)?)/g)]
-    .map((match) => Number(match[1]))
-    .filter((time) => Number.isFinite(time) && time > 0)
-    .filter((time, index, all) => index === 0 || time - all[index - 1] > 0.5);
+  ], collectSceneLines);
+
+  const finalMatch = sceneBuffer.match(/pts_time:([0-9]+(?:\.[0-9]+)?)/);
+  if (finalMatch) {
+    const time = Number(finalMatch[1]);
+    if (Number.isFinite(time) && time > 0 &&
+        (sceneTimes.length === 0 || time - sceneTimes[sceneTimes.length - 1] > 0.5)) {
+      sceneTimes.push(time);
+    }
+  }
 
   return {
     path: filePath,
