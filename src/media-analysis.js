@@ -122,4 +122,4 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
   };
 }
 
-module.exports = { analyzeVideo };
+module.exports = { analyzeVideo, parseMediaInfo };
