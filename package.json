@@ -43,9 +43,8 @@
         "zip"
       ],
       "category": "public.app-category.video",
-      "identity": "-",
       "minimumSystemVersion": "26.0.0",
-      "forceCodeSigning": true,
+      "forceCodeSigning": false,
       "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
