@@ -234,8 +234,12 @@ ipcMain.handle("export-video", async (event, options) => {
       : "if(eq(on,0),1.08,max(zoom-0.00055,1.0))";
     const panDirection = index % 4 < 2 ? 1 : -1;
     const panFrames = Math.max(1, framesPerPhoto - 1);
-    const x = "(iw-iw/zoom)/2+(on/" + panFrames + "-0.5)*(iw-iw/zoom)*0.7*" + panDirection;
-    return `[${index}:v]scale=${Math.round(width * 1.12)}:${Math.round(height * 1.12)}:force_original_aspect_ratio=increase,crop=${Math.round(width * 1.12)}:${Math.round(height * 1.12)},setsar=1,zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)/2':d=${framesPerPhoto}:s=${width}x${height}:fps=30,format=yuv420p[v${index}]`;
+    // Each still is already looped at 30 fps. Emit exactly one output frame
+    // per input frame; using d=framesPerPhoto here would multiply the duration
+    // and let the first photo consume the whole export.
+    const progress = "on/" + panFrames;
+    const x = "(iw-iw/zoom)/2+(" + progress + "-0.5)*(iw-iw/zoom)*0.7*" + panDirection;
+    return `[${index}:v]scale=${Math.round(width * 1.12)}:${Math.round(height * 1.12)}:force_original_aspect_ratio=increase,crop=${Math.round(width * 1.12)}:${Math.round(height * 1.12)},setsar=1,zoompan=z='${zoom}':x='${x}':y='(ih-ih/zoom)/2':d=1:s=${width}x${height}:fps=30,format=yuv420p[v${index}]`;
   });
   filters.push(images.map((_, index) => `[v${index}]`).join("") + `concat=n=${images.length}:v=1:a=0[outv]`);
 
