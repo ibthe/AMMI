@@ -15,19 +15,31 @@
     <main>
       <section class="intro">
         <div class="eyebrow">ВАША ИСТОРИЯ — АВТОМАТИЧЕСКИ</div>
-        <h1>Превратите фото в <em>видео.</em></h1>
-        <p>Выберите фотографии, добавьте голос и музыку, затем сохраните готовое видео MP4.</p>
+        <h1>Автоматический <em>видеомонтаж.</em></h1>
+        <p>Добавьте исходные записи. AMMI начнёт с анализа сцен и технического качества материалов.</p>
       </section>
       <section class="workspace">
         <div class="panel media-panel">
           <div class="section-heading"><div><span class="step">01</span><h2>Ваши материалы</h2></div><span id="photo-count" class="muted">0 фото</span></div>
           <div class="dropzone" id="dropzone">
             <div class="upload-icon">↑</div>
-            <strong>Добавьте фотографии</strong>
-            <span>JPG, PNG, WEBP и другие</span>
+            <strong>Дополнительные фотографии</strong>
+            <span>Отдельный режим фото-слайдшоу · JPG, PNG, WEBP</span>
             <button id="add-photos" class="button secondary">Выбрать фото</button>
           </div>
           <div id="photo-list" class="photo-list"><div class="empty-state">Выбранные фотографии появятся здесь.</div></div>
+          <div class="video-intake">
+            <div class="intake-heading">
+              <div><strong>Исходные видеозаписи</strong><span>MP4, MOV, MKV, AVI, WEBM и другие</span></div>
+              <button id="add-videos" class="button secondary">Добавить видео</button>
+            </div>
+            <div id="video-list" class="video-list"><div class="empty-state">Исходные видеозаписи ещё не добавлены.</div></div>
+            <button id="analyze-videos" class="button analyze-button" disabled>Проанализировать материалы</button>
+            <div id="analysis-results" class="analysis-results" aria-live="polite"></div>
+            <button id="create-montage-plan" class="button analyze-button" disabled>Сформировать монтажный план</button>
+            <div id="montage-plan" class="analysis-results" aria-live="polite"></div>
+            <button id="render-montage" class="button primary" disabled>Создать видеомонтаж MP4</button>
+          </div>
 
           <div class="audio-library">
             <section class="audio-group">
@@ -67,19 +79,19 @@
         </div>
 
         <div class="panel settings-panel">
-          <div class="section-heading"><div><span class="step">02</span><h2>Настройки видео</h2></div></div>
+          <div class="section-heading"><div><span class="step">02</span><h2>Параметры результата</h2></div></div>
           <label class="field-label">ФОРМАТ ВИДЕО</label>
           <div class="format-options">
             <button class="format-option selected" data-format="16:9"><span class="format-preview landscape"></span><strong>YouTube</strong><small>16:9 · 1920 × 1080</small></button>
             <button class="format-option" data-format="9:16"><span class="format-preview portrait"></span><strong>Shorts / Reels</strong><small>9:16 · 1080 × 1920</small></button>
           </div>
-          <label class="field-label duration-label" for="duration">ДЛИТЕЛЬНОСТЬ ФОТО</label>
+          <label class="field-label duration-label" for="duration">ДЛИТЕЛЬНОСТЬ ФОТО (РЕЖИМ ФОТО)</label>
           <div class="duration-control"><input id="duration" type="range" min="2" max="15" value="5"><strong><span id="duration-value">5</span> сек</strong></div>
           <div class="summary">
-            <div><span>Длительность ролика</span><strong id="estimated-duration">00:00</strong></div>
+            <div><span>Длительность фото-слайдшоу</span><strong id="estimated-duration">00:00</strong></div>
             <div><span>Качество</span><strong>Full HD · H.264</strong></div>
           </div>
-          <button id="export" class="button primary" disabled><span>✦</span> Создать видео</button>
+          <button id="export" class="button primary" disabled><span>✦</span> Создать фото-слайдшоу</button>
           <div id="progress-panel" class="progress-panel" hidden aria-live="polite">
             <div class="progress-heading">
               <strong id="progress-title">Подготовка к обработке</strong>

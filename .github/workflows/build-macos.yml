@@ -2,8 +2,10 @@ name: Build AMMI for macOS
 
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches: [main]
+  push:
+    branches: [main, hyperframes-integration]
     tags: ["v*"]
 
 permissions:
@@ -13,15 +15,44 @@ jobs:
   build:
     # GitHub-hosted Apple Silicon runner with macOS 26.
     runs-on: macos-26
+    env:
+      # No Apple Developer ID certificate is configured; don't produce an ad-hoc
+      # signature that Gatekeeper may report as damaged. This remains unnotarized.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24.23.0
       - name: Install dependencies
         run: npm install
+      - name: Install the pinned HyperFrames browser
+        run: |
+          npm run hyperframes:browser
+          BROWSER_BIN="$(find "$HOME/.cache" -type f -name chrome-headless-shell -perm -111 -print -quit)"
+          if [ -z "$BROWSER_BIN" ]; then
+            echo "::error::HyperFrames did not install chrome-headless-shell in the expected cache."
+            find "$HOME/.cache" -maxdepth 6 -type f | head -200
+            exit 1
+          fi
+          echo "Found browser: $BROWSER_BIN"
+          "$BROWSER_BIN" --version
+          mkdir -p build/hyperframes-browser
+          cp -R "$(dirname "$BROWSER_BIN")/." build/hyperframes-browser/
+          test -x build/hyperframes-browser/chrome-headless-shell
+      - name: Verify HyperFrames runtime and browser package
+        run: |
+          node --input-type=module <<'NODE'
+          import { createRenderJob, executeRenderJob } from "@hyperframes/producer";
+          if (typeof createRenderJob !== "function" || typeof executeRenderJob !== "function") {
+            throw new Error("HyperFrames Producer API is not available.");
+          }
+          console.log("HyperFrames Producer API loaded under Node", process.versions.node);
+          NODE
+          test -x build/hyperframes-browser/chrome-headless-shell
+          npm ls electron @hyperframes/producer hyperframes
       - name: Verify native JPEG XL conversion
         run: |
           brew install jpeg-xl
@@ -39,9 +70,21 @@ jobs:
           sips -s format png build/jxl-smoke-test/source.jxl --out build/jxl-smoke-test/converted.png
           test -s build/jxl-smoke-test/converted.png
       - name: Validate application JavaScript
-        run: node --check src/main.js && node --check src/renderer.js && node --check src/preload.js
+        run: node --check src/main.js && node --check src/renderer.js && node --check src/preload.js && node --check src/media-analysis.js && node --check src/automatic-montage.js && node --check src/video-renderer.js && npm test
       - name: Build Apple Silicon app
         run: npm run dist:mac
+      - name: Check built app bundle and report signing state
+        run: |
+          APP_PATH="$(find dist -type d -name AMMI.app -print -quit)"
+          test -n "$APP_PATH"
+          test -d "$APP_PATH/Contents/Resources"
+          if codesign --verify --deep --strict --verbose=2 "$APP_PATH"; then
+            echo "App bundle signature verifies."
+          else
+            echo "App is intentionally unsigned; Developer ID signing/notarization is not configured."
+          fi
+          ditto -V "$APP_PATH" /tmp/AMMI-bundle-check.app
+          test -d /tmp/AMMI-bundle-check.app/Contents/MacOS
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

@@ -1,5 +1,8 @@
 const state = {
   images: [],
+  videos: [],
+  analysis: [],
+  montagePlan: null,
   voice: [],
   music: [],
   musicMode: "sequence",
@@ -43,7 +46,7 @@ function updateExportProgress(progress) {
   }
 
   if (progress.stage === "preparing") {
-    $("progress-title").textContent = "Подготовка фотографий и аудио";
+    $("progress-title").textContent = "Подготовка материалов к монтажу";
     $("progress-percent").textContent = "…";
     $("progress-time").textContent = "Подготавливаем материалы к обработке";
     $("progress-eta").textContent = "Расчёт времени начнётся после запуска кодирования";
@@ -52,6 +55,32 @@ function updateExportProgress(progress) {
     fill.classList.add("indeterminate");
     fill.style.width = "35%";
     bar.setAttribute("aria-valuenow", "0");
+    return;
+  }
+
+  if (progress.stage === "analysis") {
+    const percent = Number.isFinite(progress.percent) ? Math.max(0, Math.min(100, progress.percent)) : null;
+    fill.classList.toggle("indeterminate", percent === null);
+    fill.style.width = percent === null ? "35%" : `${percent}%`;
+    if (percent !== null) bar.setAttribute("aria-valuenow", String(percent));
+    $("progress-title").textContent = "Анализ исходных видеозаписей";
+    $("progress-percent").textContent = percent === null ? `${progress.currentIndex || 0}/${progress.totalFiles}` : `${percent}%`;
+    $("progress-time").textContent = progress.currentFile || "Подготовка анализа";
+    $("progress-eta").textContent = "Определяем технические параметры и границы сцен";
+    $("progress-elapsed").textContent = progress.currentIndex ? `Файл ${progress.currentIndex} из ${progress.totalFiles}` : "";
+    $("progress-speed").textContent = "Локальная обработка";
+    return;
+  }
+
+  if (progress.stage === "analysis-completed") {
+    fill.classList.remove("indeterminate");
+    fill.style.width = "100%";
+    $("progress-title").textContent = "Анализ исходников завершён";
+    $("progress-percent").textContent = "100%";
+    $("progress-time").textContent = `Проверено файлов: ${progress.totalFiles}`;
+    $("progress-eta").textContent = "Результаты анализа показаны в списке материалов";
+    $("progress-elapsed").textContent = "";
+    $("progress-speed").textContent = "";
     return;
   }
 
@@ -105,6 +134,113 @@ window.ammi.onExportProgress(updateExportProgress);
 
 function fileName(filePath) {
   return filePath.split(/[\\/]/).pop();
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes)) return "размер неизвестен";
+  const units = ["Б", "КБ", "МБ", "ГБ"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+function renderVideos() {
+  const list = $("video-list");
+  list.replaceChildren();
+  if (!state.videos.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state";
+    empty.textContent = "Исходные видеозаписи ещё не добавлены.";
+    list.append(empty);
+  } else {
+    state.videos.forEach((file) => {
+      const row = document.createElement("div");
+      row.className = "video-row";
+      const name = document.createElement("strong");
+      name.textContent = file.split(/[\\/]/).pop();
+      name.title = file;
+      const remove = document.createElement("button");
+      remove.className = "track-action remove-track";
+      remove.type = "button";
+      remove.textContent = "×";
+      remove.title = "Удалить видео";
+      remove.addEventListener("click", () => {
+        state.videos = state.videos.filter((item) => item !== file);
+        state.analysis = state.analysis.filter((item) => item.path !== file);
+        state.montagePlan = null;
+        renderMontagePlan();
+        renderVideos();
+        renderAnalysis();
+      });
+      row.append(name, remove);
+      list.append(row);
+    });
+  }
+  $("analyze-videos").disabled = state.videos.length === 0;
+  $("create-montage-plan").disabled = !state.analysis.some((item) => !item.error);
+  $("render-montage").disabled = !state.montagePlan || state.montagePlan.shotCount === 0;
+}
+
+function renderAnalysis() {
+  const container = $("analysis-results");
+  container.replaceChildren();
+  state.analysis.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "analysis-card";
+    const heading = document.createElement("strong");
+    heading.textContent = item.name;
+    card.append(heading);
+    if (item.error) {
+      const error = document.createElement("p");
+      error.textContent = "Ошибка анализа: " + item.error;
+      card.append(error);
+    } else {
+      const duration = formatTime(item.durationSeconds || 0);
+      const details = document.createElement("p");
+      details.textContent = `${item.width}×${item.height} · ${item.frameRate || "—"} FPS · ${duration} · ${formatBytes(item.sizeBytes)}`;
+      const scene = document.createElement("p");
+      scene.textContent = `Обнаружено вероятных смен сцен: ${item.detectedSceneChanges}. Это техническая разметка, не распознавание смысла происходящего.`;
+      card.append(details, scene);
+    }
+    container.append(card);
+  });
+}
+
+function renderMontagePlan() {
+  const container = $("montage-plan");
+  container.replaceChildren();
+  const plan = state.montagePlan;
+  $("render-montage").disabled = !plan || plan.shotCount === 0;
+  if (!plan) return;
+
+  const summary = document.createElement("article");
+  summary.className = "analysis-card";
+  const heading = document.createElement("strong");
+  heading.textContent = `Черновой план: ${plan.shotCount} сцен · ${formatTime(plan.totalDurationSeconds)}`;
+  const note = document.createElement("p");
+  note.textContent = "Сцены расположены в исходном порядке. На этом этапе AMMI сохраняет весь обнаруженный материал и не утверждает, что уже распознаёт смысл событий.";
+  summary.append(heading, note);
+  container.append(summary);
+
+  plan.shots.forEach((shot) => {
+    const row = document.createElement("article");
+    row.className = "analysis-card";
+    const title = document.createElement("strong");
+    title.textContent = `${String(shot.sceneIndex).padStart(2, "0")} · ${shot.sourceName}`;
+    const details = document.createElement("p");
+    details.textContent = `Исходник ${formatTime(shot.sourceStart)}–${formatTime(shot.sourceEnd)} · длительность ${shot.durationSeconds.toFixed(2)} с · позиция в фильме ${formatTime(shot.timelineStart)}${shot.reviewFlag ? " · требует проверки: " + shot.reviewFlag : ""}`;
+    row.append(title, details);
+    container.append(row);
+  });
+
+  const skipped = plan.sources.filter((source) => source.status !== "included");
+  skipped.forEach((source) => {
+    const warning = document.createElement("p");
+    warning.className = "empty-state";
+    warning.textContent = `Источник пропущен: ${source.name}. ${source.error || ""}`;
+    container.append(warning);
+  });
 }
 
 function renderTrackList(containerId, files, kind) {
@@ -215,6 +351,7 @@ function refresh() {
     });
   }
   renderAudio();
+  renderVideos();
 }
 
 function appendUnique(target, selected) {
@@ -223,6 +360,86 @@ function appendUnique(target, selected) {
   target.push(...fresh);
   return fresh.length;
 }
+
+$("add-videos").addEventListener("click", async () => {
+  try {
+    const selected = await window.ammi.selectVideos();
+    if (selected.length) {
+      const added = appendUnique(state.videos, selected);
+      state.analysis = [];
+      state.montagePlan = null;
+      renderMontagePlan();
+      status.textContent = added ? `Добавлено исходных видео: ${added}.` : "Эти видео уже добавлены.";
+      renderVideos();
+      renderAnalysis();
+    }
+  } catch (error) {
+    status.textContent = error.message || "Не удалось добавить видеозаписи.";
+  }
+});
+
+$("analyze-videos").addEventListener("click", async () => {
+  const button = $("analyze-videos");
+  button.disabled = true;
+  button.textContent = "Идёт анализ…";
+  state.analysis = [];
+  renderAnalysis();
+  updateExportProgress({ stage: "analysis", currentIndex: 0, totalFiles: state.videos.length });
+  try {
+    state.analysis = await window.ammi.analyzeVideos(state.videos);
+    state.montagePlan = null;
+    renderAnalysis();
+    renderMontagePlan();
+    $("create-montage-plan").disabled = !state.analysis.some((item) => !item.error);
+    const failed = state.analysis.filter((item) => item.error).length;
+    status.textContent = failed
+      ? `Анализ завершён. Не удалось обработать файлов: ${failed}.`
+      : `Анализ завершён: проверено файлов ${state.analysis.length}.`;
+  } catch (error) {
+    status.textContent = error.message || "Не удалось проанализировать материалы.";
+  } finally {
+    button.disabled = state.videos.length === 0;
+    button.textContent = "Проанализировать материалы";
+  }
+});
+
+$("create-montage-plan").addEventListener("click", async () => {
+  const button = $("create-montage-plan");
+  button.disabled = true;
+  button.textContent = "Строим план…";
+  try {
+    state.montagePlan = await window.ammi.buildMontagePlan(state.analysis);
+    renderMontagePlan();
+    status.textContent = `План сформирован: ${state.montagePlan.shotCount} сцен, ${formatTime(state.montagePlan.totalDurationSeconds)}. Весь материал сохранён.`;
+  } catch (error) {
+    status.textContent = error.message || "Не удалось сформировать монтажный план.";
+  } finally {
+    button.textContent = "Сформировать монтажный план";
+    button.disabled = !state.analysis.some((item) => !item.error);
+  }
+});
+
+$("render-montage").addEventListener("click", async () => {
+  const button = $("render-montage");
+  if (!state.montagePlan || !state.montagePlan.shotCount) return;
+  button.disabled = true;
+  button.textContent = "Создаём MP4…";
+  updateExportProgress({ stage: "waiting" });
+  status.textContent = "Выберите место сохранения автоматического видеомонтажа.";
+  try {
+    const result = await window.ammi.renderMontage(state.analysis, state.format);
+    status.textContent = result.canceled
+      ? "Экспорт видеомонтажа отменён."
+      : `Видеомонтаж сохранён: ${result.filePath}`;
+    if (result.canceled) updateExportProgress({ stage: "cancelled" });
+  } catch (error) {
+    updateExportProgress({ stage: "error" });
+    status.textContent = error.message || "Не удалось создать видеомонтаж.";
+  } finally {
+    button.textContent = "Создать видеомонтаж MP4";
+    button.disabled = !state.montagePlan || state.montagePlan.shotCount === 0;
+  }
+});
 
 $("add-photos").addEventListener("click", async () => {
   try {
@@ -301,7 +518,7 @@ exportButton.addEventListener("click", async () => {
     updateExportProgress({ stage: "error" });
     status.textContent = error.message || "Не удалось создать видео.";
   } finally {
-    exportButton.innerHTML = "<span>✦</span> Создать видео";
+    exportButton.innerHTML = "<span>✦</span> Создать фото-слайдшоу";
     exportButton.disabled = state.images.length === 0;
   }
 });
