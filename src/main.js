@@ -2,9 +2,11 @@ const { app, BrowserWindow, ipcMain, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn } = require("node:child_process");
+const { analyzeVideo } = require("./media-analysis");
 
 const AUDIO_EXTENSIONS = ["mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "aif", "aiff", "caf"];
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "jxl"];
+const VIDEO_EXTENSIONS = ["mp4", "mov", "m4v", "mkv", "avi", "webm", "mpeg", "mpg", "mts", "m2ts"];
 
 let mainWindow;
 
@@ -50,6 +52,47 @@ app.whenReady().then(() => {
 });
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+ipcMain.handle("select-videos", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Выберите исходные видеозаписи",
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Видеофайлы", extensions: VIDEO_EXTENSIONS }]
+  });
+  return result.canceled ? [] : result.filePaths;
+});
+
+ipcMain.handle("analyze-videos", async (event, filePaths) => {
+  if (!Array.isArray(filePaths) || filePaths.length === 0) {
+    throw new Error("Сначала добавьте исходные видеозаписи.");
+  }
+  if (filePaths.some((filePath) => typeof filePath !== "string" || !VIDEO_EXTENSIONS.includes(path.extname(filePath).slice(1).toLowerCase()))) {
+    throw new Error("В списке есть файл неподдерживаемого видеоформата.");
+  }
+  const ffmpeg = locateFfmpeg();
+  if (!ffmpeg) throw new Error("Не найден FFmpeg. Переустановите AMMI.");
+  const results = [];
+  for (let index = 0; index < filePaths.length; index += 1) {
+    sendExportProgress(event, {
+      stage: "analysis",
+      percent: Math.round((index / filePaths.length) * 100),
+      currentFile: path.basename(filePaths[index]),
+      currentIndex: index + 1,
+      totalFiles: filePaths.length
+    });
+    try {
+      results.push(await analyzeVideo(ffmpeg, filePaths[index]));
+    } catch (error) {
+      results.push({
+        path: filePaths[index],
+        name: path.basename(filePaths[index]),
+        error: error.message || "Не удалось проанализировать файл."
+      });
+    }
+  }
+  sendExportProgress(event, { stage: "analysis-completed", percent: 100, totalFiles: filePaths.length });
+  return results;
 });
 
 ipcMain.handle("select-images", async () => {
