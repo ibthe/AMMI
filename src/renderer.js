@@ -363,6 +363,8 @@ $("add-videos").addEventListener("click", async () => {
     if (selected.length) {
       const added = appendUnique(state.videos, selected);
       state.analysis = [];
+      state.montagePlan = null;
+      renderMontagePlan();
       status.textContent = added ? `Добавлено исходных видео: ${added}.` : "Эти видео уже добавлены.";
       renderVideos();
       renderAnalysis();
@@ -381,7 +383,10 @@ $("analyze-videos").addEventListener("click", async () => {
   updateExportProgress({ stage: "analysis", currentIndex: 0, totalFiles: state.videos.length });
   try {
     state.analysis = await window.ammi.analyzeVideos(state.videos);
+    state.montagePlan = null;
     renderAnalysis();
+    renderMontagePlan();
+    $("create-montage-plan").disabled = !state.analysis.some((item) => !item.error);
     const failed = state.analysis.filter((item) => item.error).length;
     status.textContent = failed
       ? `Анализ завершён. Не удалось обработать файлов: ${failed}.`
