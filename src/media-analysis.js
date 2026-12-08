@@ -2,11 +2,26 @@ const { spawn } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
 
-function runFfmpeg(ffmpeg, args, onStderr) {
+function runFfmpeg(ffmpeg, args, onStderr, onProgress) {
   return new Promise((resolve, reject) => {
     const child = spawn(ffmpeg, args);
     let stderrHead = "";
     let stderrTail = "";
+    let progressBuffer = "";
+    child.stdout.on("data", (chunk) => {
+      progressBuffer += chunk.toString();
+      const lines = progressBuffer.split(/\r?\n/);
+      progressBuffer = lines.pop() || "";
+      for (const line of lines) {
+        const separator = line.indexOf("=");
+        if (separator < 0) continue;
+        const key = line.slice(0, separator);
+        if (key === "out_time_us" || key === "out_time_ms") {
+          const seconds = Number(line.slice(separator + 1)) / 1000000;
+          if (Number.isFinite(seconds) && seconds >= 0) onProgress?.(seconds);
+        }
+      }
+    });
     child.stderr.on("data", (chunk) => {
       const text = chunk.toString();
       if (stderrHead.length < 20000) stderrHead += text.slice(0, 20000 - stderrHead.length);
@@ -52,7 +67,7 @@ function parseMediaInfo(stderr) {
   };
 }
 
-async function analyzeVideo(ffmpeg, filePath) {
+async function analyzeVideo(ffmpeg, filePath, onProgress) {
   if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
     throw new Error("Исходный файл не найден.");
   }
@@ -82,8 +97,10 @@ async function analyzeVideo(ffmpeg, filePath) {
   await runFfmpeg(ffmpeg, [
     "-hide_banner", "-i", filePath,
     "-vf", "select='gt(scene,0.30)',showinfo",
-    "-an", "-f", "null", "-"
-  ], collectSceneLines);
+    "-an", "-progress", "pipe:1", "-nostats", "-f", "null", "-"
+  ], collectSceneLines, (seconds) => {
+    if (media.durationSeconds > 0) onProgress?.(Math.min(1, seconds / media.durationSeconds));
+  });
 
   const finalMatch = sceneBuffer.match(/pts_time:([0-9]+(?:\.[0-9]+)?)/);
   if (finalMatch) {
