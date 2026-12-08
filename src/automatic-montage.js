@@ -66,6 +66,7 @@ function buildEditDecisionList(analyses, options = {}) {
         id: `shot-${shots.length + 1}`,
         sourcePath: analysis.path,
         sourceName: analysis.name || path.basename(analysis.path || "video"),
+        sourceHasAudio: Boolean(analysis.hasAudio),
         sourceIndex: sourceSummary.length,
         sceneIndex: sourceShots.length + 1,
         sourceStart: Number(start.toFixed(3)),
