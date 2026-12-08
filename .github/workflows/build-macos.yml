@@ -70,7 +70,7 @@ jobs:
           sips -s format png build/jxl-smoke-test/source.jxl --out build/jxl-smoke-test/converted.png
           test -s build/jxl-smoke-test/converted.png
       - name: Validate application JavaScript
-        run: node --check src/main.js && node --check src/renderer.js && node --check src/preload.js && node --check src/media-analysis.js && npm test
+        run: node --check src/main.js && node --check src/renderer.js && node --check src/preload.js && node --check src/media-analysis.js && node --check src/automatic-montage.js && npm test
       - name: Build Apple Silicon app
         run: npm run dist:mac
       - name: Check built app bundle and report signing state
