@@ -58,14 +58,16 @@ function updateExportProgress(progress) {
   }
 
   if (progress.stage === "analysis") {
-    fill.classList.add("indeterminate");
-    fill.style.width = "35%";
+    const percent = Number.isFinite(progress.percent) ? Math.max(0, Math.min(100, progress.percent)) : null;
+    fill.classList.toggle("indeterminate", percent === null);
+    fill.style.width = percent === null ? "35%" : `${percent}%`;
+    if (percent !== null) bar.setAttribute("aria-valuenow", String(percent));
     $("progress-title").textContent = "Анализ исходных видеозаписей";
-    $("progress-percent").textContent = `${progress.currentIndex}/${progress.totalFiles}`;
+    $("progress-percent").textContent = percent === null ? `${progress.currentIndex || 0}/${progress.totalFiles}` : `${percent}%`;
     $("progress-time").textContent = progress.currentFile || "Подготовка анализа";
-    $("progress-eta").textContent = "Определяем параметры и границы сцен";
-    $("progress-elapsed").textContent = "";
-    $("progress-speed").textContent = "";
+    $("progress-eta").textContent = "Определяем технические параметры и границы сцен";
+    $("progress-elapsed").textContent = progress.currentIndex ? `Файл ${progress.currentIndex} из ${progress.totalFiles}` : "";
+    $("progress-speed").textContent = "Локальная обработка";
     return;
   }
 
