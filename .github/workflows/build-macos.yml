@@ -15,6 +15,10 @@ jobs:
   build:
     # GitHub-hosted Apple Silicon runner with macOS 26.
     runs-on: macos-26
+    env:
+      # No Apple Developer ID certificate is configured; don't produce an ad-hoc
+      # signature that Gatekeeper may report as damaged. This remains unnotarized.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -69,6 +73,18 @@ jobs:
         run: node --check src/main.js && node --check src/renderer.js && node --check src/preload.js
       - name: Build Apple Silicon app
         run: npm run dist:mac
+      - name: Check built app bundle and report signing state
+        run: |
+          APP_PATH="$(find dist -type d -name AMMI.app -print -quit)"
+          test -n "$APP_PATH"
+          test -d "$APP_PATH/Contents/Resources"
+          if codesign --verify --deep --strict --verbose=2 "$APP_PATH"; then
+            echo "App bundle signature verifies."
+          else
+            echo "App is intentionally unsigned; Developer ID signing/notarization is not configured."
+          fi
+          ditto -V "$APP_PATH" /tmp/AMMI-bundle-check.app
+          test -d /tmp/AMMI-bundle-check.app/Contents/MacOS
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
