@@ -432,7 +432,7 @@ exportButton.addEventListener("click", async () => {
     updateExportProgress({ stage: "error" });
     status.textContent = error.message || "Не удалось создать видео.";
   } finally {
-    exportButton.innerHTML = "<span>✦</span> Создать видео";
+    exportButton.innerHTML = "<span>✦</span> Создать фото-слайдшоу";
     exportButton.disabled = state.images.length === 0;
   }
 });
