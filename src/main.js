@@ -8,6 +8,21 @@ const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "j
 
 let mainWindow;
 
+function configureHyperFramesBrowser() {
+  if (!app.isPackaged) return;
+
+  // The pinned Chrome Headless Shell is shipped outside app.asar as an app resource.
+  // Set the documented HyperFrames override before loading the Producer package.
+  const bundledBrowser = path.join(
+    process.resourcesPath,
+    "hyperframes-browser",
+    "chrome-headless-shell"
+  );
+  if (fs.existsSync(bundledBrowser)) {
+    process.env.PRODUCER_HEADLESS_SHELL_PATH = bundledBrowser;
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1120,
@@ -27,6 +42,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  configureHyperFramesBrowser();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
