@@ -6,6 +6,7 @@
   "author": "ibthe",
   "license": "MIT",
   "scripts": {
+    "test": "node --test",
     "start": "electron .",
     "dist:mac": "electron-builder --mac dmg zip --arm64 --publish never",
     "hyperframes:browser": "hyperframes browser ensure"
