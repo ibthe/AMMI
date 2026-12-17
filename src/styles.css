@@ -45,3 +45,20 @@
 .progress-subdetails{margin-top:6px}
 .progress-subdetails span{font-size:9px;color:#718096;font-variant-numeric:tabular-nums}
 @media(prefers-reduced-motion:reduce){.progress-fill{transition:none}.progress-fill.indeterminate{animation:none;width:55%}}
+
+
+/* Source video analysis workspace */
+.video-intake{margin-top:12px;padding:15px;background:#111722;border:1px solid #ffffff10;border-radius:12px}
+.intake-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.intake-heading strong,.intake-heading span{display:block}
+.intake-heading strong{font-size:12px}
+.intake-heading span{font-size:10px;color:#8491a4;margin-top:4px}
+.video-list{display:grid;gap:6px;margin-top:12px}
+.video-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #ffffff0d;background:#191f2b;border-radius:8px}
+.video-row strong{font-size:10px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.analyze-button{width:100%;margin-top:10px;border:1px solid #55d6be55;border-radius:8px;padding:10px;background:#55d6be13;color:#72e3ce;font:700 11px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;cursor:pointer}
+.analyze-button:disabled{opacity:.35;cursor:not-allowed}
+.analysis-results{display:grid;gap:7px;margin-top:9px}
+.analysis-card{padding:10px;border-radius:8px;background:#1b2431;border:1px solid #ffffff0d}
+.analysis-card strong{font-size:10px;display:block;overflow-wrap:anywhere}
+.analysis-card p{font-size:9px;line-height:1.5;color:#9aa7b9;margin:6px 0 0}
