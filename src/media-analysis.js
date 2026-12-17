@@ -92,7 +92,7 @@ function parseTechnicalDefects(stderr) {
   return { blackSegments, freezeSegments };
 }
 
-async function detectTechnicalDefects(ffmpeg, filePath) {
+async function detectTechnicalDefects(ffmpeg, filePath, onProgress) {
   const output = await runFfmpeg(ffmpeg, [
     "-hide_banner", "-i", filePath,
     "-vf", "blackdetect=d=0.15:pix_th=0.10,freezedetect=n=-50dB:d=1.0",
@@ -133,7 +133,7 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
     "-vf", "select='gt(scene,0.30)',showinfo",
     "-an", "-progress", "pipe:1", "-nostats", "-f", "null", "-"
   ], collectSceneLines, (seconds) => {
-    if (media.durationSeconds > 0) onProgress?.(Math.min(1, seconds / media.durationSeconds));
+    if (media.durationSeconds > 0) onProgress?.(Math.min(0.8, (seconds / media.durationSeconds) * 0.8));
   });
 
   const finalMatch = sceneBuffer.match(/pts_time:([0-9]+(?:\.[0-9]+)?)/);
@@ -145,7 +145,7 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
     }
   }
 
-  const technicalDefects = await detectTechnicalDefects(ffmpeg, filePath);
+  const technicalDefects = await detectTechnicalDefects(ffmpeg, filePath, (seconds) => {\n    if (media.durationSeconds > 0) {\n      onProgress?.(0.8 + Math.min(1, seconds / media.durationSeconds) * 0.2);\n    }\n  });
 
   return {
     path: filePath,
