@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildEditDecisionList } = require("../src/automatic-montage");
+const { buildEditDecisionList, scoreShotQuality } = require("../src/automatic-montage");
 
 test("builds an ordered edit decision list from detected scene boundaries", () => {
   const plan = buildEditDecisionList([
@@ -18,7 +18,7 @@ test("builds an ordered edit decision list from detected scene boundaries", () =
     }
   ]);
 
-  assert.equal(plan.strategy, "conservative-scene-order");
+  assert.equal(plan.strategy, "scene-order-with-technical-quality-review");
   assert.equal(plan.preservesAllDetectedFootage, true);
   assert.equal(plan.shotCount, 5);
   assert.equal(plan.totalDurationSeconds, 17);
@@ -65,4 +65,31 @@ test("rejects an empty or unusable analysis set", () => {
   assert.throws(() => buildEditDecisionList([
     { name: "bad.mp4", durationSeconds: null, sceneTimes: [] }
   ]), /нет пригодных видеоматериалов/);
+});
+
+test("scores black and frozen intervals without removing footage", () => {
+  const plan = buildEditDecisionList([{
+    path: "/media/defects.mp4",
+    durationSeconds: 10,
+    sceneTimes: [5],
+    blackSegments: [{ start: 0, end: 1 }],
+    freezeSegments: [{ start: 6, end: 9 }]
+  }]);
+
+  assert.equal(plan.shotCount, 2);
+  assert.equal(plan.shots[0].qualityScore, 70);
+  assert.deepEqual(plan.shots[0].qualityFlags, ["black-frames"]);
+  assert.equal(plan.shots[1].qualityScore, 55);
+  assert.deepEqual(plan.shots[1].qualityFlags, ["possible-freeze"]);
+  assert.equal(plan.preservesAllDetectedFootage, true);
+  assert.equal(plan.lowQualityShots, 1);
+});
+
+test("quality scoring merges overlapping defect intervals", () => {
+  const score = scoreShotQuality(0, 10, {
+    blackSegments: [{ start: 0, end: 2 }, { start: 1, end: 3 }],
+    freezeSegments: []
+  });
+  assert.equal(score.blackRatio, 0.3);
+  assert.equal(score.score, 55);
 });
