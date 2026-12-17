@@ -66,7 +66,7 @@ function updateExportProgress(progress) {
     $("progress-title").textContent = "Анализ исходных видеозаписей";
     $("progress-percent").textContent = percent === null ? `${progress.currentIndex || 0}/${progress.totalFiles}` : `${percent}%`;
     $("progress-time").textContent = progress.currentFile || "Подготовка анализа";
-    $("progress-eta").textContent = "Определяем технические параметры и границы сцен";
+    $("progress-eta").textContent = "Определяем смены сцен, чёрные кадры и зависания изображения";
     $("progress-elapsed").textContent = progress.currentIndex ? `Файл ${progress.currentIndex} из ${progress.totalFiles}` : "";
     $("progress-speed").textContent = "Локальная обработка";
     return;
@@ -200,7 +200,9 @@ function renderAnalysis() {
       const details = document.createElement("p");
       details.textContent = `${item.width}×${item.height} · ${item.frameRate || "—"} FPS · ${duration} · ${formatBytes(item.sizeBytes)}`;
       const scene = document.createElement("p");
-      scene.textContent = `Обнаружено вероятных смен сцен: ${item.detectedSceneChanges}. Это техническая разметка, не распознавание смысла происходящего.`;
+      const blackCount = Array.isArray(item.blackSegments) ? item.blackSegments.length : 0;
+      const freezeCount = Array.isArray(item.freezeSegments) ? item.freezeSegments.length : 0;
+      scene.textContent = `Смен сцен: ${item.detectedSceneChanges} · чёрных фрагментов: ${blackCount} · возможных зависаний: ${freezeCount}. Это технический контроль, а не распознавание содержания.`;
       card.append(details, scene);
     }
     container.append(card);
