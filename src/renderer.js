@@ -229,7 +229,9 @@ function renderMontagePlan() {
     const title = document.createElement("strong");
     title.textContent = `${String(shot.sceneIndex).padStart(2, "0")} · ${shot.sourceName}`;
     const details = document.createElement("p");
-    const quality = Number.isFinite(shot.qualityScore) ? ` · техническая оценка ${shot.qualityScore}/100` : "";\n    const flags = Array.isArray(shot.qualityFlags) && shot.qualityFlags.length ? ` · обнаружено: ${shot.qualityFlags.join(", ")}` : "";\n    details.textContent = `Исходник ${formatTime(shot.sourceStart)}–${formatTime(shot.sourceEnd)} · длительность ${shot.durationSeconds.toFixed(2)} с · позиция в фильме ${formatTime(shot.timelineStart)}${quality}${flags}${shot.reviewFlag ? " · требует проверки: " + shot.reviewFlag : ""}`;
+    const quality = Number.isFinite(shot.qualityScore) ? ` · техническая оценка ${shot.qualityScore}/100` : "";
+    const flags = Array.isArray(shot.qualityFlags) && shot.qualityFlags.length ? ` · обнаружено: ${shot.qualityFlags.join(", ")}` : "";
+    details.textContent = `Исходник ${formatTime(shot.sourceStart)}–${formatTime(shot.sourceEnd)} · длительность ${shot.durationSeconds.toFixed(2)} с · позиция в фильме ${formatTime(shot.timelineStart)}${quality}${flags}${shot.reviewFlag ? " · требует проверки: " + shot.reviewFlag : ""}`;
     row.append(title, details);
     container.append(row);
   });
