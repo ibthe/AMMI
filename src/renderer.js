@@ -219,7 +219,7 @@ function renderMontagePlan() {
   const heading = document.createElement("strong");
   heading.textContent = `Черновой план: ${plan.shotCount} сцен · ${formatTime(plan.totalDurationSeconds)}`;
   const note = document.createElement("p");
-  note.textContent = "Сцены расположены в исходном порядке. На этом этапе AMMI сохраняет весь обнаруженный материал и не утверждает, что уже распознаёт смысл событий.";
+  note.textContent = `Сцены проверены технически: проблемных фрагментов с низкой оценкой — ${plan.lowQualityShots || 0}. Чёрные кадры и зависания отмечаются, но материал пока не удаляется автоматически. Смысл происходящего AMMI ещё не распознаёт.`;
   summary.append(heading, note);
   container.append(summary);
 
@@ -229,7 +229,7 @@ function renderMontagePlan() {
     const title = document.createElement("strong");
     title.textContent = `${String(shot.sceneIndex).padStart(2, "0")} · ${shot.sourceName}`;
     const details = document.createElement("p");
-    details.textContent = `Исходник ${formatTime(shot.sourceStart)}–${formatTime(shot.sourceEnd)} · длительность ${shot.durationSeconds.toFixed(2)} с · позиция в фильме ${formatTime(shot.timelineStart)}${shot.reviewFlag ? " · требует проверки: " + shot.reviewFlag : ""}`;
+    const quality = Number.isFinite(shot.qualityScore) ? ` · техническая оценка ${shot.qualityScore}/100` : "";\n    const flags = Array.isArray(shot.qualityFlags) && shot.qualityFlags.length ? ` · обнаружено: ${shot.qualityFlags.join(", ")}` : "";\n    details.textContent = `Исходник ${formatTime(shot.sourceStart)}–${formatTime(shot.sourceEnd)} · длительность ${shot.durationSeconds.toFixed(2)} с · позиция в фильме ${formatTime(shot.timelineStart)}${quality}${flags}${shot.reviewFlag ? " · требует проверки: " + shot.reviewFlag : ""}`;
     row.append(title, details);
     container.append(row);
   });
