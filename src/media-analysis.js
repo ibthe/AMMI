@@ -67,6 +67,40 @@ function parseMediaInfo(stderr) {
   };
 }
 
+function parseTechnicalDefects(stderr) {
+  const blackSegments = [];
+  const blackPattern = /black_start:\s*([0-9.]+)\s+black_end:\s*([0-9.]+)\s+black_duration:\s*([0-9.]+)/g;
+  for (const match of stderr.matchAll(blackPattern)) {
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      blackSegments.push({ start, end });
+    }
+  }
+
+  const freezeStarts = [...stderr.matchAll(/freeze_start:\s*([0-9.]+)/g)].map((match) => Number(match[1]));
+  const freezeDurations = [...stderr.matchAll(/freeze_duration:\s*([0-9.]+)/g)].map((match) => Number(match[1]));
+  const freezeEnds = [...stderr.matchAll(/freeze_end:\s*([0-9.]+)/g)].map((match) => Number(match[1]));
+  const freezeSegments = [];
+  freezeStarts.forEach((start, index) => {
+    const duration = freezeDurations[index];
+    const end = Number.isFinite(duration) ? start + duration : freezeEnds[index];
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      freezeSegments.push({ start, end });
+    }
+  });
+  return { blackSegments, freezeSegments };
+}
+
+async function detectTechnicalDefects(ffmpeg, filePath) {
+  const output = await runFfmpeg(ffmpeg, [
+    "-hide_banner", "-i", filePath,
+    "-vf", "blackdetect=d=0.15:pix_th=0.10,freezedetect=n=-50dB:d=1.0",
+    "-an", "-f", "null", "-"
+  ]);
+  return parseTechnicalDefects(output);
+}
+
 async function analyzeVideo(ffmpeg, filePath, onProgress) {
   if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
     throw new Error("Исходный файл не найден.");
@@ -118,8 +152,8 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
     ...media,
     detectedSceneChanges: sceneTimes.length,
     sceneTimes,
-    analysisLevel: "technical-and-scene-boundaries"
+    ...technicalDefects,\n    analysisLevel: "technical-scene-and-defect-detection"
   };
 }
 
-module.exports = { analyzeVideo, parseMediaInfo };
+module.exports = { analyzeVideo, parseMediaInfo, parseTechnicalDefects, detectTechnicalDefects };
