@@ -96,8 +96,8 @@ async function detectTechnicalDefects(ffmpeg, filePath, onProgress) {
   const output = await runFfmpeg(ffmpeg, [
     "-hide_banner", "-i", filePath,
     "-vf", "blackdetect=d=0.15:pix_th=0.10,freezedetect=n=-50dB:d=1.0",
-    "-an", "-f", "null", "-"
-  ]);
+    "-an", "-progress", "pipe:1", "-nostats", "-f", "null", "-"
+  ], undefined, onProgress);
   return parseTechnicalDefects(output);
 }
 
