@@ -145,7 +145,11 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
     }
   }
 
-  const technicalDefects = await detectTechnicalDefects(ffmpeg, filePath, (seconds) => {\n    if (media.durationSeconds > 0) {\n      onProgress?.(0.8 + Math.min(1, seconds / media.durationSeconds) * 0.2);\n    }\n  });
+  const technicalDefects = await detectTechnicalDefects(ffmpeg, filePath, (seconds) => {
+    if (media.durationSeconds > 0) {
+      onProgress?.(0.8 + Math.min(1, seconds / media.durationSeconds) * 0.2);
+    }
+  });
 
   return {
     path: filePath,
