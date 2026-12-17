@@ -145,6 +145,8 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
     }
   }
 
+  const technicalDefects = await detectTechnicalDefects(ffmpeg, filePath);
+
   return {
     path: filePath,
     name: path.basename(filePath),
@@ -152,7 +154,8 @@ async function analyzeVideo(ffmpeg, filePath, onProgress) {
     ...media,
     detectedSceneChanges: sceneTimes.length,
     sceneTimes,
-    ...technicalDefects,\n    analysisLevel: "technical-scene-and-defect-detection"
+    ...technicalDefects,
+    analysisLevel: "technical-scene-and-defect-detection"
   };
 }
 
