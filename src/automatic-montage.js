@@ -5,6 +5,41 @@ const path = require("node:path");
  * This first pass never discards source footage: it preserves every detected shot
  * in source order so later editorial passes can score and shorten shots safely.
  */
+function overlapRatio(start, end, segments) {
+  if (!Array.isArray(segments) || segments.length === 0 || end <= start) return 0;
+  const clipped = segments.map((segment) => ({
+    start: Math.max(start, Number(segment.start)),
+    end: Math.min(end, Number(segment.end))
+  })).filter((segment) => Number.isFinite(segment.start) &&
+    Number.isFinite(segment.end) && segment.end > segment.start)
+    .sort((a, b) => a.start - b.start);
+  let covered = 0;
+  let cursor = start;
+  for (const segment of clipped) {
+    const left = Math.max(cursor, segment.start);
+    if (segment.end > left) {
+      covered += segment.end - left;
+      cursor = segment.end;
+    }
+  }
+  return Math.min(1, covered / (end - start));
+}
+
+function scoreShotQuality(start, end, analysis = {}) {
+  const blackRatio = overlapRatio(start, end, analysis.blackSegments);
+  const freezeRatio = overlapRatio(start, end, analysis.freezeSegments);
+  const score = Math.max(0, Math.round(100 * (1 - Math.min(1, blackRatio * 1.5 + freezeRatio * 0.75))));
+  const flags = [];
+  if (blackRatio >= 0.10) flags.push("black-frames");
+  if (freezeRatio >= 0.35) flags.push("possible-freeze");
+  return {
+    score,
+    blackRatio: Number(blackRatio.toFixed(3)),
+    freezeRatio: Number(freezeRatio.toFixed(3)),
+    flags
+  };
+}
+
 function buildEditDecisionList(analyses, options = {}) {
   if (!Array.isArray(analyses) || analyses.length === 0) {
     throw new Error("Для построения плана монтажа нужны результаты анализа видео.");
@@ -62,6 +97,7 @@ function buildEditDecisionList(analyses, options = {}) {
       const shotDuration = end - start;
       if (shotDuration <= 0.05) continue;
 
+      const quality = scoreShotQuality(start, end, analysis);
       const shot = {
         id: `shot-${shots.length + 1}`,
         sourcePath: analysis.path,
@@ -72,13 +108,17 @@ function buildEditDecisionList(analyses, options = {}) {
         sourceStart: Number(start.toFixed(3)),
         sourceEnd: Number(end.toFixed(3)),
         durationSeconds: Number(shotDuration.toFixed(3)),
+        qualityScore: quality.score,
+        blackFrameRatio: quality.blackRatio,
+        frozenFrameRatio: quality.freezeRatio,
+        qualityFlags: quality.flags,
         timelineStart: Number(timelineCursor.toFixed(3)),
         timelineEnd: Number((timelineCursor + shotDuration).toFixed(3)),
         reviewFlag: shotDuration < minShotSeconds
           ? "very-short-shot"
           : shotDuration > maxShotSeconds
             ? "long-shot"
-            : null
+            : quality.flags.length ? "technical-defect" : null
       };
       shots.push(shot);
       sourceShots.push(shot);
@@ -100,14 +140,16 @@ function buildEditDecisionList(analyses, options = {}) {
 
   return {
     version: 1,
-    strategy: "conservative-scene-order",
+    strategy: "scene-order-with-technical-quality-review",
     preservesAllDetectedFootage: true,
     shots,
     sources: sourceSummary,
     shotCount: shots.length,
     totalDurationSeconds: Number(timelineCursor.toFixed(3)),
-    reviewFlags: shots.filter((shot) => shot.reviewFlag).length
+    reviewFlags: shots.filter((shot) => shot.reviewFlag).length,
+    qualityReviewedShots: shots.filter((shot) => Array.isArray(shot.qualityFlags)).length,
+    lowQualityShots: shots.filter((shot) => shot.qualityScore < 70).length
   };
 }
 
-module.exports = { buildEditDecisionList };
+module.exports = { buildEditDecisionList, scoreShotQuality, overlapRatio };
